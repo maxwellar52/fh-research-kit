@@ -7,7 +7,7 @@ description: "Research one ancestor through Claude in Chrome: FamilySearch relat
 
 > **Setup:** `<Researcher Name>` means the `researcher_name` in `genealogy_config.json` in the root of your Genealogy folder. Never tag, name or list that person in stories or People lists.
 
-Use Claude in Chrome for this step. Do not build logs, stories or tracker entries here. Those belong to the fh-build-log and fh-write-story skills.
+Use Claude in Chrome for this step. When the research is saved, go straight on to the fh-build-log skill (see the end). Stories belong to fh-write-story.
 
 ## Step 0: check the setup first
 
@@ -114,4 +114,6 @@ If anything is missing, stop before doing any work. Do not run part of the skill
      - `tracker_entry`: {"Name", "PID", "FamilySearch URL", "Birth", "Death", "In my line?", "Log file", "Folder", "Status", "Log date", "Superseded copy", "Story (Y/N)"}
    - Every URL must be a full https link. Put a space, not punctuation, straight after a URL where you can.
 
-When finished, tell the user the research is saved and that the next step is the fh-build-log skill in Claude Code.
+## Next: build the log
+
+When the JSON is saved, say so in one line and go straight on to the fh-build-log skill for this person. Do not ask whether to build the log. Stop after saving only if the user said "research only" (or "don't build the log") when asking for the research; then tell them to say "build the log" when ready. If fh-build-log can't run here (for example, no way to run the scripts), say the research is saved and that the next step is "build the log" in the Claude desktop app.
