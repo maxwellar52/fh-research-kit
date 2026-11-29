@@ -13,16 +13,18 @@ Genealogy/
 │   ├── base/                    ← blank template the scripts start from
 │   └── examples/                ← a fictional data file showing the format
 ├── Claude outputs/              ← files produced by Claude
-├── <Surname> Family/            ← one folder per surname
-│   └── <Full Name> <PID>/       ← one folder per person, e.g. John Smith ABCD-123
-│       ├── json_data/data_<Full Name>.json
-│       ├── Log_<Full Name>, <birth year>–<death year>.docx / .pdf
-│       ├── Story_<Full Name>, <birth year>–<death year>.docx / .pdf
-│       └── Superseded/          ← older versions, dated
-└── XXNot in my line/            ← people FamilySearch shows as not related
+└── Family Research Logs/        ← every family folder lives here (README.txt explains it)
+    ├── <Surname> Family/        ← one folder per surname
+    │   └── <Full Name> <PID>/   ← one folder per person, e.g. John Smith ABCD-123
+    │       ├── json_data/data_<Full Name>.json
+    │       ├── Log_<Full Name>, <birth year>–<death year>.docx / .pdf
+    │       ├── Story_<Full Name>, <birth year>–<death year>.docx / .pdf
+    │       └── Superseded/      ← older versions, dated
+    └── XXNot in my line/        ← people FamilySearch shows as not related
 ```
 
-- Save each person's files in a "<Full Name> <PID>" folder inside the matching "<Surname> Family" folder. Folder names leave out the married name in parentheses.
+- Keep the top of the Genealogy folder clean: only `genealogy_config.json`, `_AAResearch_Tracker.xlsx`, `_tools`, `CLAUDE.md`, `Claude outputs` and `Family Research Logs`. Never create a family or person folder at the top.
+- Save each person's files in a "<Full Name> <PID>" folder inside the matching "<Surname> Family" folder in `Family Research Logs`. Folder names leave out the married name in parentheses.
 - If a surname folder already exists, reuse it. Do not create a second one.
 - A spouse who is related by marriage goes in a "<Their Surname> Family" folder under their own surname, not in "XXNot in my line".
 - Keep only one tracker file, `_AAResearch_Tracker.xlsx`, in the top Genealogy folder, never in a subfolder. Update it whenever a log or story is created or replaced.
