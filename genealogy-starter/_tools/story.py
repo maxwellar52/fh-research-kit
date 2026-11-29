@@ -1,6 +1,6 @@
-"""story.py — write the Ancestor Story (.docx and .md) from the "story" section of data_<Name>.json,
+"""story.py — write the Ancestor Story (.docx; .md too with --md) from the "story" section of data_<Name>.json,
 using the person's research log .docx as the style base (same fonts, colours, margins, footer).
-Usage: python3 story.py log.docx data.json out_base      -> out_base.docx, out_base.md
+Usage: python3 story.py log.docx data.json out_base [--md]   -> out_base.docx (and out_base.md with --md)
 Then make the PDF as for the logs:  soffice --headless --convert-to pdf out_base.docx
 
 JSON "story" keys: header_line, title_line ("Life of <Full Name>, <years>", no "The"), relationship (FamilySearch
@@ -17,6 +17,7 @@ from docx.oxml import OxmlElement
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 
 base, data_path, out = sys.argv[1:4]
+want_md = '--md' in sys.argv[4:]   # a Markdown copy only when asked for
 D = json.load(open(data_path, encoding='utf-8'))
 S = D['story']
 MARK = re.compile(r'((?:\{[A-Za-z0-9:]+\})+)')
@@ -195,5 +196,7 @@ prune_links(doc.part)
 for sec in doc.sections:
     prune_links(sec.footer.part)
 doc.save(out + '.docx')
-open(out + '.md', 'w', encoding='utf-8').write('\n'.join(md))
-print('saved', out + '.docx', out + '.md', f'({len(notes)} notes)')
+if want_md:
+    with open(out + '.md', 'w', encoding='utf-8') as fh:
+        fh.write('\n'.join(md))
+print('saved', out + '.docx', *([out + '.md'] if want_md else []), f'({len(notes)} notes)')

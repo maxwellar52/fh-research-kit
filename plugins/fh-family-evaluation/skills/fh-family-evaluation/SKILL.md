@@ -96,14 +96,14 @@ Every URL must be a full https link; `evaluate.py` makes them clickable.
 
 ### 7. Build
 
-1. If an earlier evaluation of this family is in the folder, first move its .docx, .pdf and .md into the folder's `Superseded/` with the date added, for example "Family Evaluation_<Father> and <Mother>, m. <year> (2026-11-26).docx". The build overwrites files of the same name.
+1. If an earlier evaluation of this family is in the folder, first move its .docx and .pdf (and any .md) into the folder's `Superseded/` with the date added, for example "Family Evaluation_<Father> and <Mother>, m. <year> (2026-11-26).docx". The build overwrites files of the same name.
 2. From the father's folder, run (the command is complete, so don't open the script):
 
 ```
 python3 ../../../_tools/evaluate.py "json_data/evaldata_<Father Full Name>.json" "Family Evaluation_<Father Full Name> and <Mother Full Name>, m. <marriage year>" --pdf
 ```
 
-This writes the .docx, .md and .pdf. The PDF is made by Microsoft Word on a Mac, otherwise by LibreOffice. If it reports "PDF NOT MADE", run `python3 ../../../_tools/topdf.py "<file>.docx"`, and if that fails too, tell the user to open the .docx in Word and save it as PDF.
+This writes the .docx and .pdf (add `--md` only if the user asks for a Markdown copy). The PDF is made by Microsoft Word on a Mac, otherwise by LibreOffice. If it reports "PDF NOT MADE", run `python3 ../../../_tools/topdf.py "<file>.docx"`, and if that fails too, tell the user to open the .docx in Word and save it as PDF.
 
 ### 8. Finish
 

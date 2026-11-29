@@ -15,7 +15,7 @@
     {
       "name": "fh-build-log",
       "source": "./plugins/fh-build-log",
-      "description": "Build or rebuild an ancestor's research log (Word, PDF, Markdown) from their saved data JSON in Claude Code, update the tracker and supersede older versions. Use for \"build the log\"."
+      "description": "Build or rebuild an ancestor's research log (Word and PDF) from their saved data JSON in Claude Code, update the tracker and supersede older versions. Use for \"build the log\"."
     },
     {
       "name": "fh-write-story",

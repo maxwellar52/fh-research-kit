@@ -1,7 +1,7 @@
-"""evaluate.py — build a Family Evaluation (.docx, .md and, on a Mac with Word, .pdf)
+"""evaluate.py — build a Family Evaluation (.docx, plus .pdf with --pdf and .md with --md)
 from evaldata_<Father>.json, using the Ancestor Research Log template's styles.
 
-Usage:  python3 evaluate.py evaldata.json "<out folder>/<file base name>" [--pdf]
+Usage:  python3 evaluate.py evaldata.json "<out folder>/<file base name>" [--pdf] [--md]
 
 The JSON holds:
   header_line, summary, footer                       strings
@@ -31,6 +31,7 @@ CELL_SZ = '19'  # half-points, as in the log tables
 
 data_path, out_base = sys.argv[1], sys.argv[2]
 want_pdf = '--pdf' in sys.argv
+want_md = '--md' in sys.argv     # a Markdown copy only when asked for
 D = json.load(open(data_path, encoding='utf-8'))
 doc = Document(str(TEMPLATE))
 body = doc.element.body
@@ -170,7 +171,7 @@ out_docx = Path(out_base + '.docx')
 doc.save(str(out_docx))
 print('saved', out_docx)
 
-# Markdown copy
+# Markdown copy (written only with --md)
 cell = lambda s: str(s).replace('|', '\\|').replace('\n', ' ')
 link = lambda s: re.sub(r'(?<!<)(https?://[^\s<>|]+[^\s<>|.,;:)\]])', r'<\1>', s)
 L = ['# Family Evaluation', '', '*Parents and Children Check — FamilySearch Family Tree*', '',
@@ -193,9 +194,10 @@ L += ['## 6. Tree Actions Suggested', '', link(D['tree_intro']), '']
 for i, (t, steps) in enumerate(D['tree_actions'], 1):
     L += [f'### {i}. {t}', ''] + [f'- {link(s)}' for s in steps] + ['']
 L += ['## 7. Unresolved Questions', ''] + [f'- {link(t)}' for t in D['unresolved']]
-out_md = Path(out_base + '.md')
-out_md.write_text('\n'.join(L) + '\n', encoding='utf-8')
-print('saved', out_md)
+if want_md:
+    out_md = Path(out_base + '.md')
+    out_md.write_text('\n'.join(L) + '\n', encoding='utf-8')
+    print('saved', out_md)
 
 if want_pdf:
     out_pdf = out_docx.with_suffix('.pdf')

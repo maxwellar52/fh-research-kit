@@ -44,11 +44,10 @@ Load `<person folder>/json_data/data_<Full Name>.json` directly from the Genealo
 3. Save the updated JSON to `<person folder>/json_data/data_<Full Name>.json`.
 4. Rebuild with the project scripts, run from `Genealogy/_tools` (`<person folder>` here is `../Family Research Logs/<Surname> Family/<Full Name> <PID>`; these commands are complete, so don't open the scripts):
    - `python3 refill.py base/Ancestor_Research_Log_TEMPLATE.docx "<json>" "<person folder>/<log>.docx"`
-   - `python3 makemd.py "<json>" "../Claude outputs/<log>.md"`
    - `python3 story.py "<person folder>/<log>.docx" "<json>" "<person folder>/<story>"` (only if a story exists)
    - `python3 topdf.py "<person folder>/<log>.docx" "<person folder>/<story>.docx"` (leave out the story if there is none)
    - `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"`
-5. The .md copies go only to the Project's claude/ folder (story.py writes `<story>.md` next to the story .docx; move it, don't leave it in the person folder). If a Project tool is available, write them there (they were just generated, so no need to re-read them first). Otherwise keep them in `Genealogy/Claude outputs/` and tell the user to add them to the Project.
+5. Don't make Markdown (.md) copies unless the user asks for them.
 6. Send the log PDF (and the story PDF, if it changed) with SendUserFile.
 
 ## 4. Report (short)
