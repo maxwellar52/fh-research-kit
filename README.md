@@ -19,9 +19,9 @@ For every skill, script and setting, see the full guide: [How to Install and Run
 | Skill | What it does |
 |---|---|
 | `fh-research-sources` | Checks the FamilySearch relationship, reads attached sources and searches FamilySearch plus the sites you tick, by country. Saves the findings to the person's data file. |
-| `fh-build-log` | Builds the research log (.docx, .pdf, .md) and updates the tracker spreadsheet. |
+| `fh-build-log` | Builds the research log (.docx and .pdf) and updates the tracker spreadsheet. |
 | `fh-write-story` | Writes the ancestor's life story and the People list. |
-| `fh-family-evaluation` | Checks a couple and all their children in FamilySearch for wrong children, duplicates, grandchildren listed as children, mixed families and wrong sources, using the attached sources, the census child count and the GRO index. Builds a Family Evaluation (.docx, .pdf, .md). |
+| `fh-family-evaluation` | Checks a couple and all their children in FamilySearch for wrong children, duplicates, grandchildren listed as children, mixed families and wrong sources, using the attached sources, the census child count and the GRO index. Builds a Family Evaluation (.docx and .pdf). |
 | `rerun-ancestor-log` | Re-checks FamilySearch after you've fixed the tree, then updates the log and story. |
 | `upload-story-memory` | Uploads a new story PDF to FamilySearch Memories and tags the people in it. |
 | `replace-story-memory` | Replaces a story that's already a Memory, keeping its tags. |
@@ -32,7 +32,8 @@ Countries offered in `fh-research-sources`: United States, England and Wales, Sc
 
 ## What you need
 
-- The **Claude desktop app**, with **Claude Code** and **Claude in Chrome** connected. The research and Memories skills drive your own Chrome, so you must be signed in to FamilySearch there, and to any paid sites you want searched.
+- A **paid Claude plan: Pro or higher** (Pro, Max, Team or Enterprise). The free plan doesn't include Claude Code or Claude in Chrome, and the kit needs both. See https://claude.com/pricing
+- The **Claude desktop app**, with **Claude Code** and **Claude in Chrome** connected. Everything runs in Claude Code (the Code tab), not in the Chat tab or on claude.ai. The research and Memories skills drive your own Chrome, so you must be signed in to FamilySearch there, and to any paid sites you want searched.
 - A free **FamilySearch** account.
 - **Python 3** with two packages: `pip3 install python-docx openpyxl`
 - **LibreOffice** or **Microsoft Word**, to turn the .docx files into PDFs.
