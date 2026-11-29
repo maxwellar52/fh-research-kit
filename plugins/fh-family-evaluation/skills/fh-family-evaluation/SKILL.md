@@ -80,7 +80,7 @@ For any child without a birth or death record, search the GRO online index at ht
 
 ### 6. Write the data file
 
-Save `json_data/evaldata_<Father Full Name>.json` in the father's folder: `<Surname> Family/<Full Name> <PID>/`. Create the folder if needed, reusing the surname folder. Use the fields listed at the top of `_tools/evaluate.py`:
+Save `json_data/evaldata_<Father Full Name>.json` in the father's folder: `Family Research Logs/<Surname> Family/<Full Name> <PID>/`. Create the folder if needed, reusing the surname folder. Use the fields listed at the top of `_tools/evaluate.py`:
 
 - `header_line`: "<Father> <years> (<PID>) and <Mother> <years> (<PID>)   •   m. <date>, <place>   •   evaluated <date>"
 - `summary`: what is right, the counts (well supported / duplicate / grandchild / other family / unsourced), and the main problem in one paragraph. End with "No tree changes were made."
@@ -100,10 +100,10 @@ Every URL must be a full https link; `evaluate.py` makes them clickable.
 2. From the father's folder, run (the command is complete, so don't open the script):
 
 ```
-python3 ../../_tools/evaluate.py "json_data/evaldata_<Father Full Name>.json" "Family Evaluation_<Father Full Name> and <Mother Full Name>, m. <marriage year>" --pdf
+python3 ../../../_tools/evaluate.py "json_data/evaldata_<Father Full Name>.json" "Family Evaluation_<Father Full Name> and <Mother Full Name>, m. <marriage year>" --pdf
 ```
 
-This writes the .docx, .md and .pdf. The PDF is made by Microsoft Word on a Mac, otherwise by LibreOffice. If it reports "PDF NOT MADE", run `python3 ../../_tools/topdf.py "<file>.docx"`, and if that fails too, tell the user to open the .docx in Word and save it as PDF.
+This writes the .docx, .md and .pdf. The PDF is made by Microsoft Word on a Mac, otherwise by LibreOffice. If it reports "PDF NOT MADE", run `python3 ../../../_tools/topdf.py "<file>.docx"`, and if that fails too, tell the user to open the .docx in Word and save it as PDF.
 
 ### 8. Finish
 

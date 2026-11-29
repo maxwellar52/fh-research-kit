@@ -16,7 +16,7 @@ The user's request to replace the story is their approval to upload the new Memo
 ## 1. Find the files
 
 1. Work in the Genealogy folder on the computer this chat is linked to (the `genealogy_root` folder named in `genealogy_config.json`). Ignore "._" files.
-2. In <Surname> Family/<Full Name> <PID>/ find:
+2. In Family Research Logs/<Surname> Family/<Full Name> <PID>/ find:
    - the current story PDF: "Story_<Full Name>, <birth year>–<death year>.pdf" (maiden name with married names in parentheses, e.g. "Story_Mary Ann Smith (Jones), 1859–1925.pdf"). Older stories may still be named "Ancestor_Story_<Full Name> <birth year>.pdf"; use whichever is in the folder (not the Superseded/ copies).
    - People in <Full Name> <birth year> story.xlsx
 3. If the story PDF is missing, stop and tell the user. If the PDF is older than the story .docx (or than the Project's claude/ .md copy, when that can be reached), say so and ask before going on.

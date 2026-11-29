@@ -40,7 +40,9 @@ def base_name(d):
     return f'{name}, {years}'
 
 
-for jp in sorted(glob.glob(os.path.join(root, '*', '*', 'json_data', 'data_*.json'))):
+# person folders sit in Family Research Logs/<Surname> Family/; older copies may still have them at the top
+for jp in sorted(glob.glob(os.path.join(root, 'Family Research Logs', '*', '*', 'json_data', 'data_*.json'))
+                 + glob.glob(os.path.join(root, '*', '*', 'json_data', 'data_*.json'))):
     if re.search(r'-\d+\.json$', jp) or '/._' in jp or '\\._' in jp:
         continue
     folder = os.path.dirname(os.path.dirname(jp))

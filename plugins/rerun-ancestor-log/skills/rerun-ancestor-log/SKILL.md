@@ -42,7 +42,7 @@ Load `<person folder>/json_data/data_<Full Name>.json` directly from the Genealo
 1. List `<person folder>/Superseded/` and pick the next free suffix for today: `(YYYY-MM-DD)`, then `b`, `c`… Never overwrite.
 2. Move the current log and story .docx/.pdf (and the People list .xlsx, if it changes) into `<person folder>/Superseded/` with the suffixed names. Work on the files in place in the Genealogy folder; do not copy them anywhere else first.
 3. Save the updated JSON to `<person folder>/json_data/data_<Full Name>.json`.
-4. Rebuild with the project scripts, run from `Genealogy/_tools` (`<person folder>` here is `../<Surname> Family/<Full Name> <PID>`; these commands are complete, so don't open the scripts):
+4. Rebuild with the project scripts, run from `Genealogy/_tools` (`<person folder>` here is `../Family Research Logs/<Surname> Family/<Full Name> <PID>`; these commands are complete, so don't open the scripts):
    - `python3 refill.py base/Ancestor_Research_Log_TEMPLATE.docx "<json>" "<person folder>/<log>.docx"`
    - `python3 makemd.py "<json>" "../Claude outputs/<log>.md"`
    - `python3 story.py "<person folder>/<log>.docx" "<json>" "<person folder>/<story>"` (only if a story exists)
