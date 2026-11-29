@@ -8,6 +8,12 @@ Family history research skills for Claude. They research one ancestor at a time 
 
 Claude never edits your FamilySearch tree. It only suggests changes, and you make them yourself. The two Memories skills are the exception: they upload a story and tag people, and only when you ask.
 
+## New here? Start with the Quick Start Guide
+
+The **[Quick Start Guide (PDF)](genealogy-starter/Documents/Quick%20Start%20Guide.pdf)** takes you from download to your first research in five steps, on a Mac or Windows computer. It's also available as a [Word file](genealogy-starter/Documents/Quick%20Start%20Guide.docx).
+
+For every skill, script and setting, see the full guide: [How to Install and Run fh-research-kit (PDF)](genealogy-starter/Documents/How%20to%20Install%20and%20Run%20fh-research-kit.pdf).
+
 ## What's in the kit
 
 | Skill | What it does |
