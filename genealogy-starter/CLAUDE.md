@@ -13,6 +13,7 @@ Genealogy/
 │   ├── base/                    ← blank template the scripts start from
 │   └── examples/                ← a fictional data file showing the format
 ├── Claude outputs/              ← files produced by Claude
+├── Documents/                   ← the user guide (How to Install and Run fh-research-kit)
 └── Family Research Logs/        ← every family folder lives here (README.txt explains it)
     ├── <Surname> Family/        ← one folder per surname
     │   └── <Full Name> <PID>/   ← one folder per person, e.g. John Smith ABCD-123
@@ -23,7 +24,7 @@ Genealogy/
     └── XXNot in my line/        ← people FamilySearch shows as not related
 ```
 
-- Keep the top of the Genealogy folder clean: only `genealogy_config.json`, `_AAResearch_Tracker.xlsx`, `_tools`, `CLAUDE.md`, `Claude outputs` and `Family Research Logs`. Never create a family or person folder at the top.
+- Keep the top of the Genealogy folder clean: only `genealogy_config.json`, `_AAResearch_Tracker.xlsx`, `_tools`, `CLAUDE.md`, `Claude outputs`, `Documents` and `Family Research Logs`. Never create a family or person folder at the top.
 - Save each person's files in a "<Full Name> <PID>" folder inside the matching "<Surname> Family" folder in `Family Research Logs`. Folder names leave out the married name in parentheses.
 - If a surname folder already exists, reuse it. Do not create a second one.
 - A spouse who is related by marriage goes in a "<Their Surname> Family" folder under their own surname, not in "XXNot in my line".
