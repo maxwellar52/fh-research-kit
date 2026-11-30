@@ -30,7 +30,7 @@ For every skill, script and setting, see the full guide: [How to Install and Run
 
 `genealogy-starter/` is the folder you copy to start your own Genealogy folder. It holds the scripts, the blank log template, an empty tracker, a starter `CLAUDE.md` with the working rules, and a fictional example data file.
 
-Countries offered in `fh-research-sources`: United States, England and Wales, Scotland, Ireland, France, Denmark and Germany. You pick countries, then either all their sites or individual ones.
+Countries offered in `fh-research-sources`: United States, England and Wales, Scotland, Ireland, France, Denmark, Germany and Sweden. You pick countries, then either all their sites or individual ones.
 
 ## What you need
 
