@@ -1,6 +1,7 @@
 """refill.py — rebuild an Ancestor Research Log by refilling an existing log .docx
 (7 sections, 6-column Sources table) from data_<Name>.json.
-Usage: python3 refill.py base.docx data.json out.docx
+Usage: python3 refill.py [base.docx] data.json out.docx
+With only two names, it starts from the blank base/Ancestor_Research_Log_TEMPLATE.docx.
 """
 import sys, json, re, copy
 from docx import Document
@@ -10,7 +11,12 @@ from docx.opc.constants import RELATIONSHIP_TYPE as RT
 
 # A URL ends before spaces and before a final . , ; : ) or ] so that punctuation stays outside the link.
 URL_RE = re.compile(r'(https?://[^\s<>]+[^\s<>.,;:)\]])')
-base, data_path, out = sys.argv[1:4]
+if len(sys.argv) == 3:   # no base given: use the blank template next to this script
+    from pathlib import Path
+    base = str(Path(__file__).resolve().parent / 'base' / 'Ancestor_Research_Log_TEMPLATE.docx')
+    data_path, out = sys.argv[1:3]
+else:
+    base, data_path, out = sys.argv[1:4]
 D = json.load(open(data_path, encoding='utf-8'))
 doc = Document(base)
 body = doc.element.body
