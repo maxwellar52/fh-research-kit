@@ -47,4 +47,7 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
 
 ## Finish
 
-Tell the user the log is built and the tracker is updated. Then ask: "Write the Ancestor Story for <Full Name> now? (Yes / No)" and wait for the answer. If the user says no, use the fh-write-story skill's No steps.
+Tell the user the log is built and the tracker is updated. Then ask two questions, one after the other, and wait for each answer:
+
+1. "Upload the research log for <Full Name> to FamilySearch Memories now? (Yes / No)". If yes, use the upload-log-memory skill. If no, note "Log not uploaded" in the tracker Status. Skip this question for a person marked LIVING.
+2. "Write the Ancestor Story for <Full Name> now? (Yes / No)". If the user says no, use the fh-write-story skill's No steps.

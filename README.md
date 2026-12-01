@@ -5,8 +5,9 @@ Family history research skills for Claude. They research one ancestor at a time 
 - a research log (Word and PDF) with cited sources, evidence ratings and suggested FamilySearch tree fixes
 - a readable life story of the ancestor, with numbered notes
 - a "People in this story" list, used to upload the story to FamilySearch Memories and tag everyone in it
+- optionally, the research log itself as a FamilySearch Memory, titled "Research Log" and the person's name
 
-Claude never edits your FamilySearch tree. It only suggests changes, and you make them yourself. The two Memories skills are the exception: they upload a story and tag people, and only when you ask.
+Claude never edits your FamilySearch tree. It only suggests changes, and you make them yourself. The three Memories skills are the exception: they upload a story or a research log and tag people, and only when you ask.
 
 ## New here? Start with the Quick Start Guide
 
@@ -25,10 +26,11 @@ For every skill, script and setting, see the full guide: [How to Install and Run
 | `rerun-ancestor-log` | Re-checks FamilySearch after you've fixed the tree, then updates the log and story. |
 | `upload-story-memory` | Uploads a new story PDF to FamilySearch Memories and tags the people in it. |
 | `replace-story-memory` | Replaces a story that's already a Memory, keeping its tags. |
+| `upload-log-memory` | Uploads the research log PDF to the person's FamilySearch Memories, or replaces an older log Memory after a re-run. |
 
 `genealogy-starter/` is the folder you copy to start your own Genealogy folder. It holds the scripts, the blank log template, an empty tracker, a starter `CLAUDE.md` with the working rules, and a fictional example data file.
 
-Countries offered in `fh-research-sources`: United States, England and Wales, Scotland, Ireland, France, Denmark and Germany. You pick countries, then either all their sites or individual ones.
+Countries offered in `fh-research-sources`: United States, England and Wales, Scotland, Ireland, France, Denmark, Germany, Sweden and the Czech Republic. You pick countries, then either all their sites or individual ones.
 
 ## What you need
 
@@ -86,6 +88,7 @@ Updates never touch your own `Genealogy` folder, because you copy `genealogy-sta
    /plugin install rerun-ancestor-log@fh-research-kit
    /plugin install upload-story-memory@fh-research-kit
    /plugin install replace-story-memory@fh-research-kit
+   /plugin install upload-log-memory@fh-research-kit
    ```
 
    To use the skills on claude.ai instead, zip each `plugins/<name>/skills/<name>` folder and upload it as a skill.
@@ -95,9 +98,10 @@ Updates never touch your own `Genealogy` folder, because you copy `genealogy-sta
 
 1. Copy the person's name and PID from FamilySearch and ask Claude to research them. It runs `fh-research-sources` and asks which countries and sites to search.
 2. Say "Build the log". This runs `fh-build-log`.
-3. Answer "Yes" when asked about the story. This runs `fh-write-story`.
-4. Optional: say "Upload the story" to add it to FamilySearch Memories.
-5. After you fix the tree in FamilySearch, say "Fixed, run again". This runs `rerun-ancestor-log`.
+3. Answer "Yes" or "No" when asked whether to upload the log to FamilySearch Memories. "Yes" runs `upload-log-memory`.
+4. Answer "Yes" when asked about the story. This runs `fh-write-story`.
+5. Optional: say "Upload the story" to add it to FamilySearch Memories.
+6. After you fix the tree in FamilySearch, say "Fixed, run again". This runs `rerun-ancestor-log`, then asks whether to upload or replace the log Memory.
 
 ## Privacy
 

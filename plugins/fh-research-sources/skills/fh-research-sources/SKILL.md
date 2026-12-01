@@ -37,17 +37,21 @@ If anything is missing, stop before doing any work. Do not run part of the skill
   | France | Geneanet (geneanet.org), Filae (filae.com) |
   | Denmark | Danish Family Search (danishfamilysearch.com), Arkivalieronline (sa.dk, church books), Geneanet (geneanet.org) |
   | Germany | Archion (archion.de, Protestant church books), Matricula (matricula-online.eu, Catholic church books, free), CompGen (compgen.de, local family books and GEDBAS), Ancestry (ancestry.com, German collections) |
+  | Sweden | ArkivDigital (arkivdigital.net, church books and household examination rolls), Riksarkivet (sok.riksarkivet.se, National Archives, census and records, free), Ancestry (ancestry.com, Swedish church records) |
+  | Czech Republic: Prague, central, west and south Bohemia | Prague City Archives (katalog.ahmp.cz/pragapublica, Prague parishes), eBadatelna (ebadatelna.soapraha.cz, Central Bohemia), Porta fontium (portafontium.eu, West Bohemia), SOA Třeboň (digi.ceskearchivy.cz, South Bohemia) |
+  | Czech Republic: north and east Bohemia, Moravia and Silesia | SOA Litoměřice (digi.soalitomerice.cz, North Bohemia), East Bohemian Archives (aron.vychodoceskearchivy.cz, Zámrsk), Acta Publica (actapublica.eu, Moravia), Zemský archiv Opava (archives.cz, Silesia and north Moravia) |
 
-  **Round 1 (one call, three questions):**
-  1. "Which countries did <name> live in? (1 of 2)", `multiSelect: true`: United States, England and Wales, Scotland, Ireland.
-  2. "Which countries did <name> live in? (2 of 2)", `multiSelect: true`: France, Denmark, Germany.
-  3. "Search every site for the ticked countries, or pick them?", single choice: "All sites for these countries" (the same as clicking the country name) or "Let me pick sites".
+  **Round 1 (one call, four questions):**
+  1. "Which countries did <name> live in? (1 of 3)", `multiSelect: true`: United States, England and Wales, Scotland.
+  2. "Which countries did <name> live in? (2 of 3)", `multiSelect: true`: Ireland, France, Denmark.
+  3. "Which countries did <name> live in? (3 of 3)", `multiSelect: true`: Germany, Sweden, Czech Republic (description: Bohemia, Moravia and Czech Silesia, part of Austria before 1918).
+  4. "Search every site for the ticked countries, or pick them?", single choice: "All sites for these countries" (the same as clicking the country name) or "Let me pick sites".
 
   Pre-fill nothing, but in the question text name the countries the known places point to (for example "Places found: Staffordshire, Ohio, Pennsylvania").
 
-  **Round 2 (only if "Let me pick sites"):** ask one question per country list above, for the ticked countries only, each with `multiSelect: true`. The United States has two lists. Ask at most four questions per call; if more are needed, make a second call straight after.
+  **Round 2 (only if "Let me pick sites"):** ask one question per country list above, for the ticked countries only, each with `multiSelect: true`. The United States and the Czech Republic have two lists each. Ask at most four questions per call; if more are needed, make a second call straight after.
 
-  If the user picks "All sites for these countries", search every site on the ticked countries' lists. A site that appears under more than one ticked country (Ancestry, Findmypast, Newspapers.com, Geneanet) is searched once, covering all those countries. The "Other" box on each question lets the user type in a site that isn't listed; search it too, using its own search form. If the AskUserQuestion tool isn't available, show the country lists as one numbered list in chat (countries numbered 1–6, sites as 1.1, 1.2 …) and ask the user to reply with country numbers, site numbers or both. Don't search until the user has chosen.
+  If the user picks "All sites for these countries", search every site on the ticked countries' lists. A site that appears under more than one ticked country (Ancestry, Findmypast, Newspapers.com, Geneanet) is searched once, covering all those countries. The "Other" box on each question lets the user type in a site that isn't listed; search it too, using its own search form. If the AskUserQuestion tool isn't available, show the country lists as one numbered list in chat (countries numbered 1–9, sites as 1.1, 1.2 …) and ask the user to reply with country numbers, site numbers or both. Don't search until the user has chosen.
 
   Record the choices in the data JSON file as `countries_selected` and `sites_selected` (FamilySearch is not listed, since it is always searched). On a re-run, show the tick boxes again and say which countries and sites were chosen last time. If the user says "same as last time", use the recorded lists.
 - **Places.** Note where the person lived across their whole life (county, state or country), including anywhere they moved to. Use these places to narrow searches in step 3.
@@ -89,10 +93,12 @@ If anything is missing, stop before doing any work. Do not run part of the skill
    | Fold3 | https://www.fold3.com/search?keywords={first}+{last} |
    | American Ancestors | https://www.americanancestors.org/search/database-search?firstname={first}&lastname={last}&fromyear={birth-5}&toyear={death}&location={state or country} |
    | Chronicling America | https://www.loc.gov/collections/chronicling-america/?q={first}+{last}&fa=location_state:{state, lower case} (searches can time out; one try) |
-   | Newspaper Archive, Filae, ScotlandsPeople, IrishGenealogy.ie, Census of Ireland, Danish Family Search, Arkivalieronline, Archion, CompGen | use the form (no tested link yet) |
+   | Newspaper Archive, Filae, ScotlandsPeople, IrishGenealogy.ie, Census of Ireland, Danish Family Search, Arkivalieronline, Archion, CompGen, ArkivDigital, Riksarkivet | use the form (no tested link yet) |
    | Matricula | no name index: browse the parish's church books once the parish is known; otherwise mark "not searched – parish unknown" |
    | Archion | paid pass needed to view images; if blocked, note "appears signed out" |
+   | ArkivDigital | subscription needed to view images; search by parish (församling) once known; if blocked, note "appears signed out" |
    | GRO | use the form (sign-in needed; no search links) |
+   | Czech archives (Prague City Archives, eBadatelna, Porta fontium, SOA Třeboň, SOA Litoměřice, East Bohemian Archives, Acta Publica, Zemský archiv Opava) | free church books (matriky), no name index: once the parish (farnost) is known, browse its books only in the archive that covers that region; otherwise mark "not searched – parish unknown". Records are mostly in Latin, German or Czech, and places have German and Czech names (for example Budweis / České Budějovice); search both. Some sites ask for a free account; if blocked, note "appears signed out" |
 
    **Re-runs.** If json_data/data_<Full Name>.json already exists, this is a re-run. Still do steps 1 and 2 in full. For step 3, search any newly ticked sites, any site (FamilySearch included) that was "not searched" or failed last time, and any search a new fact calls for (a new name, date or place). Carry the other earlier searches forward unchanged, with their original access dates, and say in the Searches performed list that they were carried forward from the earlier run.
 

@@ -57,3 +57,5 @@ Load `<person folder>/json_data/data_<Full Name>.json` directly from the Genealo
 - What's still outstanding (it's in the log's Tree Actions), or "no tree actions outstanding" plus the records that would advance the research.
 - Whether the story's content changed or only its date line, and whether the People list was updated with new PIDs.
 - The Superseded suffix used.
+
+Then ask: "Upload the new research log for <Full Name> to FamilySearch Memories now? (Yes / No)". If the log is already a Memory, ask "Replace the log Memory with the new log?" instead. If yes, use the upload-log-memory skill. Skip this for a person marked LIVING.

@@ -41,6 +41,11 @@
       "name": "fh-family-evaluation",
       "source": "./plugins/fh-family-evaluation",
       "description": "Check a FamilySearch couple and all their children for wrong children, duplicates, grandchildren or mixed families, using sources, census and the GRO index, and build a Family Evaluation. Use for \"evaluate this family\"."
+    },
+    {
+      "name": "upload-log-memory",
+      "source": "./plugins/upload-log-memory",
+      "description": "Upload a person's research log PDF to their FamilySearch Memories, or replace an older log Memory after a re-run. Use for \"upload the log\", \"add the log to FamilySearch\", \"post the log as a memory\", \"replace the log memory\"."
     }
   ],
   "description": "Family history research skills for Claude: research logs, ancestor stories and Memories uploads for people who use the FamilySearch website."
