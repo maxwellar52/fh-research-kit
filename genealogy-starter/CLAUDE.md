@@ -8,8 +8,9 @@ The researcher's name and this folder's location are in `genealogy_config.json`.
 Genealogy/
 ├── CLAUDE.md                    ← these rules
 ├── genealogy_config.json        ← your name and this folder's path
+├── ! Application Builder/       ← the FH Research Builder app (built by _tools/build_app.py)
 ├── _AAResearch_Tracker.xlsx     ← the only tracker file; always in this top folder
-├── _tools/                      ← scripts: refill.py, makemd.py, tracker.py, story.py
+├── _tools/                      ← scripts: refill.py, makemd.py, tracker.py, story.py, fh_app.py, build_app.py
 │   ├── base/                    ← blank template the scripts start from
 │   └── examples/                ← a fictional data file showing the format
 ├── Claude outputs/              ← files produced by Claude
@@ -24,7 +25,7 @@ Genealogy/
     └── XXNot in my line/        ← people FamilySearch shows as not related
 ```
 
-- Keep the top of the Genealogy folder clean: only `genealogy_config.json`, `_AAResearch_Tracker.xlsx`, `_tools`, `CLAUDE.md`, `Claude outputs`, `Documents` and `Family Research Logs`. Never create a family or person folder at the top.
+- Keep the top of the Genealogy folder clean: only `genealogy_config.json`, `! Application Builder`, `_AAResearch_Tracker.xlsx`, `_tools`, `CLAUDE.md`, `Claude outputs`, `Documents` and `Family Research Logs`. Never create a family or person folder at the top.
 - Save each person's files in a "<Full Name> <PID>" folder inside the matching "<Surname> Family" folder in `Family Research Logs`. Folder names leave out the married name in parentheses.
 - If a surname folder already exists, reuse it. Do not create a second one.
 - A spouse who is related by marriage goes in a "<Their Surname> Family" folder under their own surname, not in "XXNot in my line".
@@ -39,7 +40,7 @@ Genealogy/
 
 ## Scripts
 
-Logs are built with `_tools/refill.py` from `_tools/base/Ancestor_Research_Log_TEMPLATE.docx`. Run `makemd.py`, `tracker.py` and `story.py` from `_tools` as needed. Make PDFs from the .docx files with LibreOffice (`soffice --headless --convert-to pdf`) or Microsoft Word.
+Logs are built with `_tools/refill.py` from `_tools/base/Ancestor_Research_Log_TEMPLATE.docx`. Run `makemd.py`, `tracker.py` and `story.py` from `_tools` as needed. Make PDFs from the .docx files with LibreOffice (`soffice --headless --convert-to pdf`) or Microsoft Word. `fh_app.py` is a window with buttons that runs these scripts; `build_app.py` turns it into a Mac app or Windows program in `! Application Builder`.
 
 Older versions of files are kept in each person's `Superseded/` folder. Do not delete anything there. `cleanup_superseded.py` and `rename_all.py` also exist in `_tools`. Ask the user before running either one.
 

@@ -3,7 +3,7 @@
 evaluations and tracker rows from the data JSON files that Claude saves in each person's folder.
 
 Run it:    python3 fh_app.py
-Build it:  python3 build_app.py   (the Mac app, or the Windows .exe, goes in "Claude outputs")
+Build it:  python3 build_app.py   (the Mac app, or the Windows .exe, goes in "! Application Builder")
 
 It runs the scripts in the Genealogy folder's _tools (refill.py, story.py, evaluate.py, tracker.py,
 topdf.py), so changes to those scripts apply without rebuilding the app. If that folder has no
