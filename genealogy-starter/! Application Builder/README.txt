@@ -2,10 +2,8 @@
 =====================
 
 This folder holds the Mac and Windows command files that build the FH Research Builder app.
-WARNING: Do not move the application from this folder. Make a desktop shortcut instead.
-  - The app finds your research from here.
-  - On a Mac: Each rebuild puts a fresh copy here, so a moved copy goes out of date.
-  - On Windows: Moving only FH Research Builder.exe breaks it.
+WARNING: Do not move the application from this folder, on a Mac or on Windows.
+         To open it from your desktop, make a shortcut (below).
 
 Make a shortcut on the desktop
 ------------------------------
