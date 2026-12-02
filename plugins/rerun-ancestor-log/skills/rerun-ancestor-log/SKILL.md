@@ -11,13 +11,21 @@ Use when the user has made changes in FamilySearch for an ancestor who already h
 
 No new genealogical research unless the user asks. This is a compare-and-update pass. Claude never edits FamilySearch.
 
+RecordSeek is the user's own Chrome tool for copying a record from Ancestry (or another site) into a FamilySearch source: it saves the record's web link as the source's link and Ancestry's page text in the source's Notes. Claude never uses RecordSeek; ignore its button in Chrome. Claude only reads the sources it made: the link identifies the record, and the Notes text is evidence that can be read like any other.
+
 ## 1. Read the current tree (Claude in Chrome)
 
 Read the page, not FamilySearch's API: API calls with the session token are blocked. Never read the session cookie. Load the Chrome tools you need in one ToolSearch call (`navigate`, `javascript_tool`, `get_page_text`, `browser_batch`, `find`).
 
-1. If `localStorage.__x` isn't set yet this session, run the whole of `Genealogy/_tools/fs_sources_helper.js` once in `javascript_tool` on any familysearch.org page.
-2. In one `browser_batch`: `navigate` to `https://www.familysearch.org/en/tree/person/details/<PID>`; `javascript_tool` with `await (new (Object.getPrototypeOf(async function(){}).constructor)(localStorage.__x))()`; `get_page_text`. This returns the vitals plus one compact line per attached source (the first 22), with the source count. For more than 22 sources, click the rest in a page script that writes into `<main>` the same way, and read it back with `get_page_text` (`javascript_tool` output is cut off at about 1,000 characters).
-3. Match each source to the log by title, date and place. The helper leaves out URLs, so open a source to read its record ID only when the match is unclear or the source is new. Note any source still marked "Unfinished Attachments".
+1. Run the whole of `Genealogy/_tools/fs_sources_helper.js` once per session in `javascript_tool` on any familysearch.org page. Run it again even if `localStorage.__x` is already set, because an older copy saved there doesn't give record IDs.
+2. In one `browser_batch`: `navigate` to `https://www.familysearch.org/en/tree/person/details/<PID>`; `javascript_tool` with `await (new (Object.getPrototypeOf(async function(){}).constructor)(localStorage.__x))()`; `get_page_text`. This returns the vitals plus one compact line per attached source (the first 22), with the source count. Each line ends with `IDS:` and the record IDs found in that source's panel, for example `fs:QV8J-65S1`, `anc:9041/3086313` (Ancestry collection/record, from any RecordSeek link), `npc:img868889371`, `fag:12345` or `fmp:…`. For more than 22 sources, click the rest in a page script that writes into `<main>` the same way, and read it back with `get_page_text` (`javascript_tool` output is cut off at about 1,000 characters).
+3. Match the sources by record ID first. Save the `get_page_text` result to a text file in the scratchpad, then run from `Genealogy/_tools`:
+   `python3 match_sources.py "<json>" "<helper output .txt>" --apply`
+   It sets "Attached in FS?" to Y for every log source whose own record (from its URL or citation) is now attached, including sources added with RecordSeek from Ancestry, Newspapers.com, Find a Grave or Findmypast, and adds "Attached (matched by record ID …)" to the notes. It never sets a source to N. Then deal with what it lists:
+   - "no ID match" while the log says Y: check by hand that the source is still attached (it may have been detached, or it is a typed source such as a GRO note with no link).
+   - "appears only in this source's notes": decide by hand. The notes may name a different record.
+   - Tree sources not matched to the log: match them by title, date and place. If one is still unclear, or is new, open it and read its record link. A source with `IDS:none` and a RecordSeek-style title (for example an Ancestry collection name) may have its link only in the Citation Details: open it and read the URL there.
+   Never mark a source N only because its title differs from the log's citation. Note any source still marked "Unfinished Attachments".
 4. If the Memories count changed, open the Memories tab and read any new memory, since it may hold new evidence.
 5. For any source that is new, or that reappeared after being detached, check when it was attached (shown in the source panel) and its tags. Flag an accidental re-attachment of a known-wrong source.
 6. Re-check View My Relationship only if the parents or spouse changed; otherwise reuse the relationship already in the log.

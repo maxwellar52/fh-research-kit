@@ -3,7 +3,23 @@
 // It saves the helper in the site's localStorage as __x. Then, on a person's Details page, run:
 //   await (new (Object.getPrototypeOf(async function(){}).constructor)(localStorage.__x))()
 // and read the result with get_page_text: the vitals plus one compact line per attached source (first 22).
+// Each source line ends with "IDS:" and the record IDs found in its panel (links and citation text),
+// so RecordSeek sources (Ancestry, Newspapers.com, Find a Grave, Findmypast) can be matched to a log
+// by record ID, not by title. Compare them with the log using match_sources.py.
+// The first ID is the source's own record (its record link, or a RecordSeek source's web link);
+// later IDs are other people in the record or links in the Notes text RecordSeek copies from Ancestry.
 localStorage.__x = String.raw`await new Promise(r=>setTimeout(r,2500));
+const K=u=>{let m; u=String(u).replace(/[).,;]+$/,'');
+ if(/ark:\/61903\/4:1/.test(u)) return null;
+ if(m=u.match(/ark:\/61903\/(?:\d:\d:)?([A-Z0-9]{2,5}-[A-Z0-9]{2,5}(?:-[A-Z0-9]{2,5})?)/i)) return 'fs:'+m[1].toUpperCase();
+ if(/ancestry\./i.test(u)){ if(m=u.match(/collections\/(\d+)\/records\/(\d+)/)) return 'anc:'+m[1]+'/'+m[2];
+  if(m=u.match(/view\/(\d+):(\d+)/)) return 'anc:'+m[2]+'/'+m[1];
+  const d=u.match(/[?&]dbid=(\d+)/), h=u.match(/[?&]h=(\d+)/); if(d&&h) return 'anc:'+d[1]+'/'+h[1];
+  if(m=u.match(/collections\/(\d+)\/images\/([^?#\/]+)/)) return 'ancimg:'+m[1]+'/'+m[2]; return null; }
+ if(/newspapers\.com/i.test(u)){ if(m=u.match(/\/image\/(\d+)/)) return 'npc:img'+m[1]; if(m=u.match(/\/(?:article|clip)\/[^?#]*?(\d{5,})/)) return 'npc:clip'+m[1]; return null; }
+ if(m=u.match(/findagrave\.com\/memorial\/(\d+)/i)) return 'fag:'+m[1];
+ if(/findmypast/i.test(u)&&(m=u.match(/[?&]id=([^&#]+)/))) return 'fmp:'+decodeURIComponent(m[1]).toUpperCase();
+ return null; };
 const main=document.querySelector('main').innerText;
 const vit=main.split('Sources (')[0].replace(/Quality Score[\s\S]*?Vitals\n/,'').replace(/Last Changed:[^\n]*\n[A-Z]\n[^\n]*\n/g,'').replace(/Detail View\n/g,'').replace(/\n•\n/g,' ').replace(/\n+/g,' | ');
 const btns=[...document.querySelectorAll('button')].filter(b=>/^\d{4}\s*•/.test(b.innerText.trim()));
@@ -12,10 +28,12 @@ const out=[];
 for(const b of btns.slice(0,22)){ b.click(); await new Promise(r=>setTimeout(r,1300));
  const h=[...document.querySelectorAll('h2,h3,div')].find(e=>e.innerText?.trim()==='Source Information');
  let p=h; for(let i=0;i<6&&p;i++){p=p.parentElement; if(p.innerText.length>300) break;}
- let t=(p?p.innerText:'').replace(/Citation Details[\s\S]*/,'').replace(/Source Date\n[\s\S]*?(Reason This Source Is Attached:)/,'$1').replace(/https?:\S+/g,'').replace(/[?&=]/g,' ');
+ const raw=p?p.innerText:''; const us=[...(p?[...p.querySelectorAll('a[href]')].map(a=>a.href):[]), ...(raw.match(/https?:\/\/[^\s"<>]+/g)||[])];
+ const ids=[...new Set(us.map(K).filter(Boolean))];
+ let t=raw.replace(/Citation Details[\s\S]*/,'').replace(/Source Date\n[\s\S]*?(Reason This Source Is Attached:)/,'$1').replace(/https?:\S+/g,'').replace(/[?&=]/g,' ');
  const L=t.split('\n').map(x=>x.trim()).filter(x=>x&&!/^(Source Information|VIEW|EDIT|REVIEW ATTACHMENTS|DETACH|Tags|\+ ADD TAG|\+ ADD|DISMISS|VIEW IMAGE|VIEW ORIGINAL DOCUMENT|Check Image Availability|Image Unavailable|No Image Available|No reason provided\.|Reason This Source Is Attached:|Birth|Sex|Name|Death|Burial|Marriage|Christening|Relationships|Residence|Male|Female|UNFINISHED ATTACHMENTS|This source has not been attached to all people found in the record\.)$/.test(x)&&!/person details$|^View on/.test(x));
  const o=[];for(let i=0;i<L.length;i++){if(drop.test(L[i])){i++;continue;}o.push(L[i]);}
- out.push(o.join('|').replace(/Birth Year \(Estimated\)/g,'BYE').replace(/Relationship to Head of Household/g,'Rel').replace(/Event Place/g,'Pl').replace(/Event Date/g,'Dt'));
+ out.push(o.join('|').replace(/Birth Year \(Estimated\)/g,'BYE').replace(/Relationship to Head of Household/g,'Rel').replace(/Event Place/g,'Pl').replace(/Event Date/g,'Dt')+'|IDS:'+(ids.join(',')||'none'));
 }
 const m=document.querySelector('main'); const pre=document.createElement('pre');
 pre.textContent='VITALS: '+vit+'\nSOURCES('+btns.length+'):\n'+out.map((s,i)=>i+') '+s).join('\n');

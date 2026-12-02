@@ -65,7 +65,7 @@ If anything is missing, stop before doing any work. Do not run part of the skill
    - If the view can't be opened, write "Relationship not checked" and give the reason. Never write "Not Related" unless FamilySearch was checked.
    - The result decides the folder, so pass it on to fh-build-log.
 
-2. **Attached sources.** Open the person's Details and Sources tabs. List each attached source. For sources attached with RecordSeek, open each one and read its record URL. Do this on every run and never reuse an earlier check.
+2. **Attached sources.** Open the person's Details and Sources tabs. List each attached source. For sources attached with RecordSeek, open each one and read its record URL and the Ancestry text in its Notes. (RecordSeek is the user's Chrome tool for copying a record into a FamilySearch source. Claude never uses it; ignore its button in Chrome.) Do this on every run and never reuse an earlier check. When a record found in step 3 is already attached (same FamilySearch ark, or the same Ancestry, Newspapers.com, Find a Grave or Findmypast record behind a RecordSeek link), list it once, mark it Y and use the record's own URL, even if the tree's title for it is different.
 
 3. **Searches.** Search FamilySearch (records and tree) and every site the user ticked, and record each search in the Searches performed list, including searches that found nothing:
    - Search only FamilySearch and the ticked sites. Do not search any other site, and do not list other sites in Searches performed.
