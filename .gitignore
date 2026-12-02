@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 ~$*
 *.zip
+
+# The FH Research Builder app is built on each computer; never publish a built copy
+FH Research Builder.app/
+FH Research Builder/
