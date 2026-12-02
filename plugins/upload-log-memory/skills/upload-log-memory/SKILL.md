@@ -9,14 +9,14 @@ description: "Upload a person's research log PDF to their FamilySearch Memories,
 
 Use this when the user says yes to uploading a research log, either when fh-build-log or rerun-ancestor-log asks, or when they ask directly. It covers a first upload and replacing an older log Memory after a re-run.
 
-The user's yes is their approval to add this Memory. Ask again only if something differs from what they asked for (a different file, more than one older log Memory, a person marked LIVING). Deleting an older Memory is permanent, so always ask before deleting one (step 5).
+The user's yes is their approval to add this Memory. Ask again only if something differs from what they asked for (a different file, more than one older log Memory). Deleting an older Memory is permanent, so always ask before deleting one (step 5).
 
 ## 1. Find the file
 
 1. Work in the Genealogy folder on the computer this chat is linked to (the `genealogy_root` folder named in `genealogy_config.json`). Ignore "._" files.
 2. In Family Research Logs/<Surname> Family/<Full Name> <PID>/ (or XXNot in my line/<Full Name> <PID>/) find the log PDF: "Log_<Full Name>, <birth year>–<death year>.pdf". Older logs may still be named "Ancestor_Research_Log_…pdf". Use the one in the person folder, never a Superseded/ copy. Upload only this one PDF file: never the .docx, the JSON, the story or any other file.
 3. If the PDF is missing, stop and tell the user. If the PDF is older than the log .docx, run `python3 topdf.py "<person folder>/<log>.docx"` from Genealogy/_tools first.
-4. If the log's Identification says "LIVING – do not upload to Memories", stop. Never upload it.
+4. If the log's Identification starts with "LIVING – ask Public or Private before uploading to Memories" (older files say "LIVING – do not upload to Memories"), or any person to be tagged is living, don't refuse: ask the user "Upload as a Public or a Private Memory?" and wait for the answer. Use that answer on the visibility screen. The user decides.
 5. Read json_data/data_<Full Name>.json for the birth and death years and the `header_line` (it shows the research date and any "(re-run N)").
 
 ## 2. Check FamilySearch first
@@ -38,7 +38,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
    - Description: "Research log, <date and re-run from header_line>", e.g. "Research log, 29 Nov 2026 (re-run 1)".
    - Date: type "from <birth year> to <death year>" and pick the suggested standard date. Leave it blank if the birth year is unknown.
    - Place: leave blank.
-4. Click Continue. On the visibility screen keep Make Public (as the story Memories are) unless the user asked for Private, then click Done.
+4. Click Continue. On the visibility screen keep Make Public (as the story Memories are) unless the user asked for Private (always asked for a living person, step 1.4), then click Done.
 5. Don't accept new terms or change account settings. If FamilySearch asks for either, stop and ask the user.
 
 ## 4. Tag
@@ -62,7 +62,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 ## Rules
 
 - Never edit any person's FamilySearch tree data. This skill only adds the Memory, tags the person, and (with a yes) deletes their older log Memory.
-- Never upload a log marked LIVING.
-- Never tag <Researcher Name> or any living person.
+- For a log marked LIVING, never refuse and never choose for the user: ask Public or Private.
+- Never tag <Researcher Name>. Living people may be tagged like anyone else if the user asks.
 - Never delete an older Memory before the new one is up, and never without the user's yes.
 - If the browser tool fails two or three times on the same step, stop and tell the user what happened.

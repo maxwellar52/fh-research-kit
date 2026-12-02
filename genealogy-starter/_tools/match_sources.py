@@ -4,6 +4,12 @@
 Usage (from Genealogy/_tools):
   python3 match_sources.py "<json>" "<helper output .txt>"          # report only
   python3 match_sources.py "<json>" "<helper output .txt>" --apply  # also set Attached in FS? to Y
+  python3 match_sources.py "<json>" "<helper .txt>" --other "Cyril Chatfield (PJK7-6DW)" "<his helper .txt>" --apply
+
+--other (any number of times) adds the attached sources of another person in the tree: a spouse,
+child or parent, living or deceased. A log source attached only to that person is marked
+"Y (on <Name (PID)>)". Living people the user added to FamilySearch are private to the user, so
+their sources count as attached in FamilySearch like anyone else's.
 
 The helper output is the text that fs_sources_helper.js leaves on the page (read with
 get_page_text), saved to a file. Each source line ends with "IDS:" and its record IDs.
@@ -109,7 +115,20 @@ def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     jpath, tpath = sys.argv[1], sys.argv[2]
-    apply = "--apply" in sys.argv[3:]
+    rest = sys.argv[3:]
+    apply = "--apply" in rest
+    others = []  # [(label, {id: source number})] for other people in the tree
+    i = 0
+    while i < len(rest):
+        if rest[i] == "--other" and i + 2 < len(rest):
+            ids = {}
+            for n, _, sids in tree_sources(rest[i + 2]):
+                if sids:
+                    ids.setdefault(sids[0], n)
+            others.append((rest[i + 1], ids))
+            i += 3
+        else:
+            i += 1
     data = json.load(open(jpath, encoding="utf-8"))
     tree = tree_sources(tpath)
     if not tree:
@@ -156,6 +175,20 @@ def main():
             elif not was.upper().startswith("Y"):
                 state += f" (log says {was!r}; use --apply)"
         else:
+            on = next(((lab, k) for k in main_keys for lab, ids in others if k in ids), None)
+            if on:
+                lab, k = on
+                state = f"attached to {lab}"
+                if apply and not was.upper().startswith("Y"):
+                    row[3] = f"Y (on {lab})"
+                    note = f"Attached to {lab} (matched by record ID {k}, {today})."
+                    row[5] = (str(row[5]).rstrip() + " " + note).strip() if len(row) > 5 else note
+                    changed += 1
+                    state += " -> set to Y"
+                elif not was.upper().startswith("Y"):
+                    state += f" (log says {was!r}; use --apply)"
+                print(f"  S{row[0]}: {state}  [{', '.join(keys)}]")
+                continue
             state = "no ID match" + (" (log says Y: check by hand)" if was.upper().startswith("Y") else "")
         print(f"  S{row[0]}: {state}  [{', '.join(keys) or 'no record ID'}]")
 

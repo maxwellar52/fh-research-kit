@@ -30,7 +30,7 @@ Run this only after the research log is built and the user has answered the Yes/
 6. Occupations: describe every occupation the sources record for the ancestor and each spouse, with the year and place. Show how the work changed. Name the employer when a source gives it. If a wife has no recorded occupation, mention any work the sources hint at. Otherwise say plainly that none is recorded.
 7. Cite with numbered footnotes using the short collection title. Full citations stay in the log.
 8. Top of the story, in order: title "Life of <Full Name>, <birth year>–<death year>" (no "Ancestor Story" heading); a bold line with name, dates, PID and date written; then the relationship line exactly as FamilySearch shows it, with <Researcher Name> in place of "you". Example: "Mary Smith is <Researcher Name>'s 1st cousin 2x removed (FamilySearch, View My Relationship, accessed 13 Nov 2026)." If no relationship: "<Name> is Not Related to <Researcher Name> (FamilySearch, View My Relationship, accessed <date>)." If the view wasn't opened: "Relationship to <Researcher Name> not checked" with the reason. Do not describe the family path.
-9. If the person is living, put "LIVING – do not upload to Memories" at the top.
+9. If the person is living, put "LIVING – ask Public or Private before uploading to Memories" at the top.
 10. End with a short "Open questions" paragraph covering what is still unknown.
 11. Dates: use the same forms as the log file name (see fh-build-log): "<birth year>–present" for a living person, "<birth year>–unknown" when the death year is unknown, "<birth year>–abt <year>" when estimated, "abt <year>" for an unknown birth year. Never use "?".
 12. Re-read once for the style points above and fix any that slip through.

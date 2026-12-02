@@ -20,7 +20,7 @@ The user's request to replace the story is their approval to upload the new Memo
    - the current story PDF: "Story_<Full Name>, <birth year>–<death year>.pdf" (maiden name with married names in parentheses, e.g. "Story_Mary Ann Smith (Jones), 1859–1925.pdf"). Older stories may still be named "Ancestor_Story_<Full Name> <birth year>.pdf"; use whichever is in the folder (not the Superseded/ copies).
    - People in <Full Name> <birth year> story.xlsx
 3. If the story PDF is missing, stop and tell the user. If the PDF is older than the story .docx, say so and ask before going on.
-4. If the story starts with "LIVING – do not upload to Memories", stop. Never upload it.
+4. If the story starts with "LIVING – ask Public or Private before uploading to Memories" (older files say "LIVING – do not upload to Memories"), or any person to be tagged is living, don't refuse: ask the user "Upload as a Public or a Private Memory?" and wait for the answer. Use that answer on the visibility screen. The user decides. If the old Memory was Private, ask too.
 
 ## 2. Read the People list
 
@@ -36,7 +36,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 2. Find the old story Memory. It is titled "Story_…", "Ancestor_Story_…" or "Life of …" for this person. If there is none, stop and use upload-story-memory. If there is more than one, list them and ask the user which to replace.
 3. Open it and note its title, date range, description and its Tagged People (name and PID of each).
 4. Build the tag list for the new Memory: every PID tagged on the old Memory, plus every PID from the People list that is not already there. If someone tagged on the old Memory is not in the People list, keep them, and mention them in the report.
-5. Check each PID that is new since the old Memory: the person page must open and show a deceased person. Don't tag anyone living, private, merged or not found.
+5. Check each PID that is new since the old Memory: the person page must open. Tag living and deceased people alike (a living person the user added is private to the user, and the user wants them tagged). Don't tag anyone private to someone else, merged or not found.
 
 ## 4. Upload the new PDF
 
@@ -46,7 +46,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
    - Title: the PDF's file name without .pdf, e.g. "Story_Mary Ann Smith (Jones), 1859–1925". FamilySearch usually fills this from the file name; check it.
    - Date: birth year to death year, as on the old Memory.
    - Description: the story's title line, e.g. "Life of Mary Ann Smith (Jones), 1859–1925".
-4. Save. Don't accept new terms or change account settings; if FamilySearch asks, stop and ask the user.
+4. On the visibility screen keep Make Public unless the user chose Private. Save. Don't accept new terms or change account settings; if FamilySearch asks, stop and ask the user.
 
 ## 5. Tag the new Memory
 
@@ -65,7 +65,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 Tell the user briefly:
 - the new Memory's title and where to find it (the person's Memories tab URL)
 - how many people were tagged, and anyone added since the old Memory
-- anyone skipped, and why (not in tree, living, private, merged, not found)
+- anyone skipped, and why (not in tree, private to someone else, merged, not found)
 - whether the old Memory was deleted or kept
 
 Don't change the log, the story or the tracker. Close the tabs you opened.
@@ -74,6 +74,6 @@ Don't change the log, the story or the tracker. Close the tabs you opened.
 
 - Never edit any person's FamilySearch tree data. This skill only adds the new Memory, tags it, and (with a yes) deletes the old one.
 - Never delete the old Memory before the new one is uploaded and fully tagged, and never without the user's yes.
-- Never upload a story marked LIVING.
-- Never tag <Researcher Name> or any living person.
+- For a story marked LIVING, or one tagging living people, never refuse and never choose for the user: ask Public or Private.
+- Never tag <Researcher Name>. Living people in the People list are tagged like everyone else.
 - If the browser tool fails two or three times on the same step, stop and tell the user what happened.

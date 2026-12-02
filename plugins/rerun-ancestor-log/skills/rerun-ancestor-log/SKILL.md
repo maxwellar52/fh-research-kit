@@ -13,6 +13,8 @@ No new genealogical research unless the user asks. This is a compare-and-update 
 
 RecordSeek is the user's own Chrome tool for copying a record from Ancestry (or another site) into a FamilySearch source: it saves the record's web link as the source's link and Ancestry's page text in the source's Notes. Claude never uses RecordSeek; ignore its button in Chrome. Claude only reads the sources it made: the link identifies the record, and the Notes text is evidence that can be read like any other.
 
+**Living people.** A living person the user adds to FamilySearch is private to the user: only the user can see and edit the profile, its PID and its sources until the person is marked deceased. So treat them like anyone else in the tree: open and read their pages, name them with their PID in the log, count sources attached to them, and suggest attaching records to them. Tag living people in Memories and attach records to them exactly as for deceased people. FamilySearch warns that Memories attached to a living person's profile could be seen by anyone; the user knows this and wants living people included.
+
 ## 1. Read the current tree (Claude in Chrome)
 
 Read the page, not FamilySearch's API: API calls with the session token are blocked. Never read the session cookie. Load the Chrome tools you need in one ToolSearch call (`navigate`, `javascript_tool`, `get_page_text`, `browser_batch`, `find`).
@@ -26,6 +28,7 @@ Read the page, not FamilySearch's API: API calls with the session token are bloc
    - "appears only in this source's notes": decide by hand. The notes may name a different record.
    - Tree sources not matched to the log: match them by title, date and place. If one is still unclear, or is new, open it and read its record link. A source with `IDS:none` and a RecordSeek-style title (for example an Ancestry collection name) may have its link only in the Citation Details: open it and read the URL there.
    Never mark a source N only because its title differs from the log's citation. Note any source still marked "Unfinished Attachments".
+   - Log sources still not matched that belong to the spouse, a child or a parent (their birth, death or census entries): run the helper on that person's Details page too (living people included), save the output, and add `--other "<Name> (<PID>)" "<their .txt>"` to the same `match_sources.py` command. A source found there becomes "Y (on <Name> (<PID>))".
 4. If the Memories count changed, open the Memories tab and read any new memory, since it may hold new evidence.
 5. For any source that is new, or that reappeared after being detached, check when it was attached (shown in the source panel) and its tags. Flag an accidental re-attachment of a known-wrong source.
 6. Re-check View My Relationship only if the parents or spouse changed; otherwise reuse the relationship already in the log.
@@ -35,7 +38,7 @@ Read the page, not FamilySearch's API: API calls with the session token are bloc
 
 Load `<person folder>/json_data/data_<Full Name>.json` directly from the Genealogy folder (the `genealogy_root` folder named in `genealogy_config.json`). Ignore "._" files. For each item, decide: done, still open, or newly wrong.
 - Each tree action in `tree_actions`: done → remove it; partly done → reword it; still open → keep it.
-- `sources`: update the Attached in FS? column (Y/N) and the notes ("Attached/Detached by you <date>"). Add new evidence as new numbered sources with full citations.
+- `sources`: update the Attached in FS? column (Y/N) and the notes. "Attached in FS?" answers one question: is this record already in FamilySearch? It is Y when the record is attached as a source to anyone in the user's tree (the target, a spouse, child or parent, living or deceased) or is a Memory on any of them. Write "Y" when it is on the target, "Y (on <Name> (<PID>))" when it is on another person, or "Y (Memory on <Name>)" when it is a Memory. Write N only when it is in FamilySearch nowhere. Never put a problem in this column (attached to the wrong person, not tagged, still to move): the column stays Y, and the problem goes in the source's Findings / Notes and in Tree Actions. Note changes as ("Attached/Detached by you <date>"). Add new evidence as new numbered sources with full citations.
 - `vital_events`, `spouses`, `children`, `notes`: say what the tree now shows. Move resolved conflicts to "(resolved)".
 - Add a "Changes since the first log" note (or extend it) listing what the user changed in this pass.
 - Add a row at the top of `searches`: "FamilySearch — Target Details and Sources (Nth re-run)" with the source count and findings.
@@ -66,4 +69,4 @@ Load `<person folder>/json_data/data_<Full Name>.json` directly from the Genealo
 - Whether the story's content changed or only its date line, and whether the People list was updated with new PIDs.
 - The Superseded suffix used.
 
-Then ask: "Upload the new research log for <Full Name> to FamilySearch Memories now? (Yes / No)". If the log is already a Memory, ask "Replace the log Memory with the new log?" instead. If yes, use the upload-log-memory skill. Skip this for a person marked LIVING.
+Then ask: "Upload the new research log for <Full Name> to FamilySearch Memories now? (Yes / No)". If the log is already a Memory, ask "Replace the log Memory with the new log?" instead. If yes, use the upload-log-memory skill. For a person marked LIVING, ask it too; upload-log-memory then asks whether the Memory is Public or Private.

@@ -29,8 +29,8 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
    - `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"` Don't open the scripts to learn their options; these commands are complete.
    Don't make a Markdown (.md) copy unless the user asks for one (then run `python3 makemd.py "<json>" "../Claude outputs/<log>.md"`).
 2. Use portrait layout and these seven sections, in this order: Identification; Vital Events; Spouse(s); Child(ren); Sources; Research Notes; Tree Actions Suggested.
-3. Identification: if the person is living, add "LIVING – do not upload to Memories".
-4. Sources table: six columns, including "Attached in FS? (Y/N)". Show the full clickable URL for every source, including ones already attached.
+3. Identification: if the person is living, add "LIVING – ask Public or Private before uploading to Memories".
+4. Sources table: six columns, including "Attached in FS? (Y/N)". "Attached in FS?" answers one question: is this record already in FamilySearch? It is Y when the record is attached as a source to anyone in the user's tree (the target, a spouse, child or parent, living or deceased) or is a Memory on any of them. Write "Y" when it is on the target, "Y (on <Name> (<PID>))" when it is on another person, or "Y (Memory on <Name>)" when it is a Memory. Write N only when it is in FamilySearch nowhere. Never put a problem in this column (attached to the wrong person, not tagged, still to move): the column stays Y, and the problem goes in the source's Findings / Notes and in Tree Actions. A living person the user added is private to the user (profile, PID and sources), so their PID may appear in the log. Show the full clickable URL for every source, including ones already attached.
 5. GRO entries have no permanent link. If FamilySearch already holds the GRO entry, put the GRO reference in the notes of the matching index source and write where it appears, e.g. "Y (also quoted in the Birth reason)". If FamilySearch has no reference, list the GRO search as its own source, mark it "N – search GRO" and add a Tree Action to record it.
 6. Research Notes: include a Searches performed block.
 7. Tree Actions: give step-by-step FamilySearch fixes. Each URL gets a short citation before it, e.g. "Utah, U.S., Select Marriage Records, 1860-1944, <URL>". Tree profiles: "FamilySearch Family Tree, Name (PID), URL". Find a Grave: "Find a Grave, memorial <no.>, Name, URL".
@@ -49,5 +49,5 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
 
 Tell the user the log is built and the tracker is updated. Then ask two questions, one after the other, and wait for each answer:
 
-1. "Upload the research log for <Full Name> to FamilySearch Memories now? (Yes / No)". If yes, use the upload-log-memory skill. If no, note "Log not uploaded" in the tracker Status. Skip this question for a person marked LIVING.
+1. "Upload the research log for <Full Name> to FamilySearch Memories now? (Yes / No)". If yes, use the upload-log-memory skill. If no, note "Log not uploaded" in the tracker Status. For a person marked LIVING, ask it too; upload-log-memory then asks whether the Memory is Public or Private.
 2. "Write the Ancestor Story for <Full Name> now? (Yes / No)". If the user says no, use the fh-write-story skill's No steps.

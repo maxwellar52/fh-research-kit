@@ -155,7 +155,7 @@ md = [f"# {S['title_line']}", '', f'*{GEN}*', '']
 add('TITLE', S['title_line'])
 add('SUB', GEN)
 if S.get('living'):
-    add('BOLD', 'LIVING – do not upload to Memories'); md += ['**LIVING – do not upload to Memories**', '']
+    add('BOLD', 'LIVING – ask Public or Private before uploading to Memories'); md += ['**LIVING – ask Public or Private before uploading to Memories**', '']
 add('BOLD', S['header_line']); md += [f"**{S['header_line']}**", '']
 add('N', S['relationship'], italic=True); md += [f"*{S['relationship']}*", '']
 

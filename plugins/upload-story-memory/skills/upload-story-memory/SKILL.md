@@ -18,7 +18,7 @@ The user's request to upload the story is their approval to add this Memory and 
    - the story PDF: "Story_<Full Name>, <birth year>–<death year>.pdf" (maiden name with married names in parentheses, e.g. "Story_Mary Ann Smith (Jones), 1859–1925.pdf"). Older stories may still be named "Ancestor_Story_<Full Name> <birth year>.pdf"; use whichever is in the folder (not the Superseded/ copies).
    - People in <Full Name> <birth year> story.xlsx
 3. If either file is missing, stop and tell the user. If the story PDF is older than the story .docx, say so and ask before uploading.
-4. If the story starts with "LIVING – do not upload to Memories", stop. Never upload it.
+4. If the story starts with "LIVING – ask Public or Private before uploading to Memories" (older files say "LIVING – do not upload to Memories"), or any person to be tagged is living, don't refuse: ask the user "Upload as a Public or a Private Memory?" and wait for the answer. Use that answer on the visibility screen. The user decides. Check the People list for living people after step 3.3 and ask then if needed.
 
 ## 2. Read the People list
 
@@ -32,7 +32,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 
 1. Open https://www.familysearch.org/tree/person/memories/<target PID>.
 2. If a Memory with the same title (or another story for this person, titled "Story_…", "Life of …" or "Ancestor_Story_…") is already there, stop and tell the user to use replace-story-memory.
-3. For each PID in the list, check that the person page opens and shows a deceased person. FamilySearch only lets you tag deceased people in the shared tree. Note any PID that is living, private, merged or not found, and don't tag it.
+3. For each PID in the list, check that the person page opens. Tag living and deceased people alike: a living person the user added is private to the user, and the user wants them tagged. Note any PID that won't open (private to someone else, merged or not found), and don't tag it.
 
 ## 4. Upload the PDF
 
@@ -41,11 +41,11 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 3. Title: the PDF's file name without .pdf, e.g. "Story_Mary Ann Smith (Jones), 1859–1925". FamilySearch usually fills this in from the file name; check it and correct it if needed.
 4. Add a date range of the person's birth year to death year (e.g. 1859 to 1925), as the earlier story Memories have.
 5. Description (optional): the story's title line, e.g. "Life of Mary Ann Smith (Jones), 1859–1925" (no "The" at the start).
-6. Save. Don't accept any new terms or change any account settings. If FamilySearch asks for either, stop and ask the user.
+6. On the visibility screen keep Make Public unless the user chose Private. Save. Don't accept any new terms or change any account settings. If FamilySearch asks for either, stop and ask the user.
 
 ## 5. Tag the people
 
-1. Open the new Memory. Click Tag People (or Tag a Person).
+1. Open the new Memory and its Tagged tab, and wait until the tagged list has loaded. Click Tag People (or Tag a Person).
 2. For a PDF, FamilySearch may ask for a tag area or ask you to name the person. Use one tag per person and don't draw face areas.
 3. For each PID in order, add a tag with the name from the list, then attach it to the person by searching by PID (or pasting the PID) under "Attach to Family Tree". Check that the name and dates shown match the list before confirming.
 4. Tag the target ancestor first, then everyone else in list order.
@@ -58,13 +58,13 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 3. Tell the user, briefly:
    - the Memory title and its URL
    - how many people were tagged, out of how many PIDs in the list
-   - anyone skipped, and why (not in tree, living, private, merged, not found, tagging failed)
+   - anyone skipped, and why (not in tree, private to someone else, merged, not found, tagging failed)
 4. Don't change the log, the story or the tracker. If the user wants the upload recorded, they will ask.
 5. Close the tabs you opened.
 
 ## Rules
 
 - Never edit any person's FamilySearch tree data. This skill only adds the Memory and its tags.
-- Never upload a story marked LIVING.
-- Never tag <Researcher Name> or any living person.
+- For a story marked LIVING, or one tagging living people, never refuse and never choose for the user: ask Public or Private.
+- Never tag <Researcher Name>. Living people in the People list are tagged like everyone else.
 - If the browser tool fails two or three times on the same step, stop and tell the user what happened.
