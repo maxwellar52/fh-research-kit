@@ -9,7 +9,7 @@ The "! Application Builder" folder sits at the top of the Genealogy folder, so t
 your Genealogy folder by itself.
 Build on each system for that system; a Mac cannot make the .exe.
 It installs PyInstaller, python-docx and openpyxl first if they are missing.
-Only the blank log template goes into the app, so no family data is built in.
+Only the blank log template and the app icon (_tools/icons) go into the app, so no family data is built in.
 """
 import importlib
 import importlib.util
@@ -25,6 +25,7 @@ TOOLS = Path(__file__).resolve().parent
 OUT = TOOLS.parent / "! Application Builder"
 SCRIPTS = ["refill.py", "story.py", "evaluate.py", "tracker.py", "topdf.py"]
 TEMPLATE = TOOLS / "base" / "Ancestor_Research_Log_TEMPLATE.docx"
+ICONS = TOOLS / "icons"   # made by make_icon.py: .icns for the Mac, .ico for Windows, .png for the window
 NEEDED = {"PyInstaller": "pyinstaller", "docx": "python-docx", "openpyxl": "openpyxl"}  # module: pip name
 
 
@@ -56,6 +57,61 @@ def install_missing():
         sys.exit("Installed, but this Python still can't find " + ", ".join(still) + ". Close this window and try again.")
 
 
+CERT = "FH Research Builder Signing"   # a certificate made on this Mac, kept in the login keychain
+
+
+def mac_identity():
+    """The fixed certificate the Mac app is signed with, made once on this Mac. macOS remembers a
+    permission (such as Accessibility) for an app by its signature, so signing every build with the
+    same certificate keeps the permission after a rebuild. Returns its SHA-1 hash, or None."""
+    def find():
+        out = subprocess.run(["security", "find-identity", "-p", "codesigning"],
+                             capture_output=True, text=True).stdout
+        for line in out.splitlines():
+            if f'"{CERT}"' in line:
+                return line.split()[1]
+        return None
+    found = find()
+    if found:
+        return found
+    print(f"Making a signing certificate ({CERT}) in your login keychain. This happens once.")
+    tmp = Path(tempfile.mkdtemp(prefix="fh_cert_"))
+    try:
+        conf = tmp / "cert.cnf"
+        conf.write_text("[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n"
+                        f"[dn]\nCN={CERT}\n"
+                        "[ext]\nbasicConstraints=critical,CA:false\nkeyUsage=critical,digitalSignature\n"
+                        "extendedKeyUsage=critical,codeSigning\n")
+        key, crt, p12 = tmp / "key.pem", tmp / "cert.pem", tmp / "cert.p12"
+        pw = "fh-" + os.urandom(6).hex()
+        ok = subprocess.run(["/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650",
+                             "-keyout", str(key), "-out", str(crt), "-config", str(conf)],
+                            capture_output=True).returncode == 0
+        ok = ok and subprocess.run(["/usr/bin/openssl", "pkcs12", "-export", "-inkey", str(key), "-in", str(crt),
+                                    "-out", str(p12), "-passout", f"pass:{pw}", "-name", CERT],
+                                   capture_output=True).returncode == 0
+        ok = ok and subprocess.run(["security", "import", str(p12), "-P", pw, "-T", "/usr/bin/codesign"],
+                                   capture_output=True).returncode == 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if not ok:
+        print("Couldn't make the certificate, so the app keeps its usual signature.")
+        return None
+    return find()
+
+
+def mac_sign(app):
+    ident = mac_identity()
+    if not ident:
+        return
+    r = subprocess.run(["codesign", "--force", "--deep", "--sign", ident, str(app)], capture_output=True, text=True)
+    if r.returncode == 0:
+        print(f"Signed with {CERT}, so macOS keeps the app's permissions after a rebuild.")
+    else:
+        print("Couldn't sign the app with the fixed certificate:", r.stderr.strip())
+        print("If macOS asked about the keychain, run the build again and click Always Allow.")
+
+
 def build():
     work = Path(tempfile.mkdtemp(prefix="fh_app_build_"))
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--name", APP,
@@ -64,7 +120,14 @@ def build():
             "--osx-bundle-identifier", "org.fhresearchkit.builder", "--log-level", "WARN"]
     for s in SCRIPTS:
         args += ["--add-data", f"{TOOLS / s}{os.pathsep}tools"]
-    args += ["--add-data", f"{TEMPLATE}{os.pathsep}tools/base", str(TOOLS / "fh_app.py")]
+    args += ["--add-data", f"{TEMPLATE}{os.pathsep}tools/base"]
+    icon = ICONS / ("fh_app.icns" if sys.platform == "darwin" else "fh_app.ico")
+    if icon.is_file():
+        args += ["--icon", str(icon)]
+    for png in ("fh_app.png", "fh_app_48.png"):   # the window icon and the heading icon
+        if (ICONS / png).is_file():
+            args += ["--add-data", f"{ICONS / png}{os.pathsep}tools/icons"]
+    args.append(str(TOOLS / "fh_app.py"))
     OUT.mkdir(exist_ok=True)
     print(f"Building {APP} with Python {sys.version.split()[0]}. This takes a minute or two…")
     r = subprocess.run(args)
@@ -73,6 +136,7 @@ def build():
         sys.exit(f"The build failed (see the messages above). If {APP} is open, close it and try again.")
     if sys.platform == "darwin":
         shutil.rmtree(OUT / APP, ignore_errors=True)  # the loose folder; the .app is the one to use
+        mac_sign(OUT / f"{APP}.app")
         print("\nDone:", OUT / f"{APP}.app")
     else:
         print("\nDone:", OUT / APP / f"{APP}.exe")

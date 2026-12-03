@@ -19,6 +19,15 @@ What the app does
 -----------------
 FH Research Builder is a window with buttons that builds research logs, stories, family
 evaluations and tracker rows from the data files Claude saves.
+The research itself is done by Claude. To start it, type a name and PID under the list
+and click Research in Claude: the app opens a new chat in the Claude desktop app and sends
+the request. On a Mac, the first time, the app opens System Settings > Privacy & Security >
+Accessibility: turn on FH Research Builder, then quit and reopen the app. If it can't send,
+it copies the request for you to paste.
+
+On a Mac the build signs the app with a certificate it makes once in your login keychain
+(FH Research Builder Signing), so the permission stays after a rebuild. The first build asks
+"codesign wants to access key": type your Mac login password and click Always Allow.
 
 Build the app
 -------------

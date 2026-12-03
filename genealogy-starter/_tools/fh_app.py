@@ -28,6 +28,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 
 APP = "FH Research Builder"
+GREEN = "#85B940"   # the FamilySearch logo green, also the icon's background (make_icon.py)
 SETTINGS = Path.home() / ".fh_research_builder.json"
 FROZEN = getattr(sys, "frozen", False)
 BUNDLED_TOOLS = Path(sys._MEIPASS) / "tools" if FROZEN else Path(__file__).resolve().parent
@@ -105,6 +106,40 @@ def find_people(gen):
     return people
 
 
+def folder_pid(folder):
+    """The FamilySearch ID at the end of a person folder's name, e.g. 'John Smith ABCD-123' -> 'ABCD-123'."""
+    m = re.search(r"\b([0-9A-Z]{4}-[0-9A-Z]{3,4})$", Path(folder).name)
+    return m.group(1) if m else None
+
+
+PID_RE = re.compile(r"(?<![0-9A-Z])([0-9A-Z]{4}-[0-9A-Z]{3,4})(?![0-9A-Z])", re.I)
+
+
+def search_terms(text):
+    """Split what was typed or pasted in the find box into (PIDs, words).
+    Invisible characters, punctuation, years and other numbers are ignored, so a pasted
+    FamilySearch line such as 'John Smith 1835–1878 • ABCD-123' or a person link still works."""
+    text = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff\u00a0]", " ", text)
+    # a PID is in capitals (as FamilySearch shows it) or has a digit, so "mary-ann" is a name, not a PID
+    pids = {m.upper() for m in PID_RE.findall(text)
+            if (m == m.upper() or re.search(r"\d", m)) and not re.fullmatch(r"\d{4}-\d{3,4}", m)}
+    rest = text
+    for pid in pids:
+        rest = re.sub(re.escape(pid), " ", rest, flags=re.I)
+    words = [w for w in re.findall(r"[^\W_]+(?:[-'’][^\W_]+)*", rest.lower())
+             if not w.replace("-", "").isdigit()          # years and other numbers
+             and w not in {"https", "http", "www", "familysearch", "org", "ark", "tree", "person",
+                           "details", "sources", "memories"}]
+    return pids, words
+
+
+def data_pid(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8")).get("pid")
+    except Exception:
+        return None
+
+
 def open_path(p):
     if sys.platform == "darwin":
         subprocess.run(["open", str(p)])
@@ -112,6 +147,100 @@ def open_path(p):
         os.startfile(str(p))
     else:
         subprocess.run(["xdg-open", str(p)])
+
+
+def open_claude():
+    """Open the Claude desktop app, or claude.ai in the browser if the app isn't installed."""
+    try:
+        if sys.platform == "darwin":
+            if subprocess.run(["open", "-a", "Claude"], capture_output=True).returncode == 0:
+                return True
+        elif os.name == "nt":
+            os.startfile("claude://")
+            return True
+    except OSError:
+        pass
+    import webbrowser
+    return webbrowser.open("https://claude.ai/new")
+
+
+MAC_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_"   # + Accessibility / Automation
+
+
+def mac_can_type(ask=False):
+    """True if macOS lets this app type into other apps (Accessibility). With ask=True and no
+    permission yet, macOS shows its own "would like to control this computer" message.
+    Returns None if it can't tell (then just try)."""
+    try:
+        import ctypes
+        import ctypes.util
+        ax = ctypes.cdll.LoadLibrary(ctypes.util.find_library("ApplicationServices"))
+        cf = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreFoundation"))
+        if not ask:
+            ax.AXIsProcessTrusted.restype = ctypes.c_bool
+            return bool(ax.AXIsProcessTrusted())
+        key = ctypes.c_void_p.in_dll(ax, "kAXTrustedCheckOptionPrompt")
+        true = ctypes.c_void_p.in_dll(cf, "kCFBooleanTrue")
+        keys = (ctypes.c_void_p * 1)(key.value)
+        vals = (ctypes.c_void_p * 1)(true.value)
+        cf.CFDictionaryCreate.restype = ctypes.c_void_p
+        cf.CFDictionaryCreate.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                                          ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
+        opts = cf.CFDictionaryCreate(None, keys, vals, 1,
+                                     ctypes.addressof(ctypes.c_char.in_dll(cf, "kCFTypeDictionaryKeyCallBacks")),
+                                     ctypes.addressof(ctypes.c_char.in_dll(cf, "kCFTypeDictionaryValueCallBacks")))
+        ax.AXIsProcessTrustedWithOptions.restype = ctypes.c_bool
+        ax.AXIsProcessTrustedWithOptions.argtypes = [ctypes.c_void_p]
+        ok = bool(ax.AXIsProcessTrustedWithOptions(opts))
+        cf.CFRelease.argtypes = [ctypes.c_void_p]
+        cf.CFRelease(opts)
+        return ok
+    except Exception:
+        return None
+
+
+def open_mac_settings(page):
+    """Open System Settings at Privacy & Security > page (Accessibility or Automation)."""
+    subprocess.run(["open", MAC_SETTINGS + page], capture_output=True)
+
+
+def send_to_claude():
+    """Send what is on the clipboard to a new chat in the Claude desktop app: bring Claude to the
+    front, open a new chat, paste and press Return. Returns (sent, problem): problem is
+    "Accessibility" or "Automation" when a Mac permission is missing, else a short error or ""."""
+    try:
+        if sys.platform == "darwin":
+            script = ('tell application "Claude" to activate\n'
+                      'delay 1.5\n'
+                      'tell application "System Events"\n'
+                      '  if name of first application process whose frontmost is true is not "Claude" then error "Claude did not come to the front."\n'
+                      '  keystroke "n" using command down\n'
+                      '  delay 1.5\n'
+                      '  keystroke "v" using command down\n'
+                      '  delay 0.5\n'
+                      '  key code 36\n'
+                      'end tell')
+            r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=60)
+            if r.returncode == 0:
+                return True, ""
+            err = (r.stderr or "").strip()
+            if "-1743" in err:                      # not allowed to control System Events
+                return False, "Automation"
+            if "-1719" in err or "-25211" in err or "assistive" in err.lower() or "not allowed to send keystrokes" in err:
+                return False, "Accessibility"
+            return False, err.split("execution error:")[-1].strip() or "unknown error"
+        if os.name == "nt":
+            ps = ("$w = New-Object -ComObject WScript.Shell; "
+                  "if (-not $w.AppActivate('Claude')) { Start-Process 'claude://'; Start-Sleep -Seconds 4; "
+                  "if (-not $w.AppActivate('Claude')) { exit 1 } }; "
+                  "Start-Sleep -Milliseconds 1500; $w.SendKeys('^n'); Start-Sleep -Milliseconds 1500; "
+                  "$w.SendKeys('^v'); Start-Sleep -Milliseconds 500; $w.SendKeys('~')")
+            r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=30,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            return r.returncode == 0, ("" if r.returncode == 0 else "Claude did not come to the front.")
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+    return False, "unknown error"
 
 
 def today():
@@ -282,11 +411,56 @@ def eval_name(folder, E):
 
 # ---------- the window ----------
 
+class BlueButton(tk.Canvas):
+    """A light blue button with rounded corners. The standard Mac buttons ignore colours, so this one is
+    drawn: lighter when the pointer is over it, darker while pressed, grey when it can't be used."""
+    UP, OVER, DOWN, TEXT = "#A9D1F5", "#C4E0F9", "#8DBFEC", "#0B2A4A"
+    OFF, OFF_TEXT = "#D3DCE4", "#8A97A3"
+    PADX, PADY, RADIUS = 14, 6, 9
+
+    def __init__(self, parent, text, command):
+        from tkinter import font as tkfont
+        f = tkfont.nametofont("TkDefaultFont")
+        w, h = f.measure(text) + 2 * self.PADX, f.metrics("linespace") + 2 * self.PADY
+        bg = ttk.Style().lookup("TFrame", "background") or parent.winfo_toplevel().cget("bg")
+        super().__init__(parent, width=w, height=h, bg=bg, highlightthickness=0, borderwidth=0, cursor="hand2")
+        r, x2, y2 = self.RADIUS, w - 1, h - 1
+        pts = [r, 0, x2 - r, 0, x2, 0, x2, r, x2, y2 - r, x2, y2, x2 - r, y2, r, y2, 0, y2, 0, y2 - r, 0, r, 0, 0]
+        self.shape = self.create_polygon(pts, smooth=True, splinesteps=24, fill=self.UP, outline="")
+        self.label = self.create_text(w / 2, h / 2, text=text, fill=self.TEXT, font=f)
+        self.command, self.enabled = command, True
+        self.bind("<Enter>", lambda e: self._paint(self.OVER))
+        self.bind("<Leave>", lambda e: self._paint(self.UP))
+        self.bind("<ButtonPress-1>", lambda e: self._paint(self.DOWN))
+        self.bind("<ButtonRelease-1>", self._release)
+
+    def colour(self):
+        return self.itemcget(self.shape, "fill")
+
+    def _paint(self, colour):
+        if self.enabled:
+            self.itemconfig(self.shape, fill=colour)
+
+    def _release(self, e):
+        if not self.enabled:
+            return
+        self._paint(self.OVER)
+        if 0 <= e.x < self.winfo_width() and 0 <= e.y < self.winfo_height():   # released over the button
+            self.command()
+
+    def state(self, spec):
+        """Takes ["disabled"] or ["!disabled"], like a ttk button."""
+        self.enabled = "disabled" not in spec
+        self.itemconfig(self.shape, fill=self.UP if self.enabled else self.OFF)
+        self.itemconfig(self.label, fill=self.TEXT if self.enabled else self.OFF_TEXT)
+        self.config(cursor="hand2" if self.enabled else "arrow")
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP)
-        self.geometry("1100x720")
+        self.geometry("1200x720")
         self.minsize(860, 540)
         self.q = queue.Queue()
         self.busy = False
@@ -294,7 +468,9 @@ class App(tk.Tk):
         self.people, self.shown = [], []
         self.folder = None
         self.data_files, self.eval_files = [], []
+        self._set_icon()
         self._build()
+        self.bind("<Activate>", self.check_new_people)
         self.after(100, self._pump)
         g = guess_genealogy()
         if g:
@@ -302,25 +478,55 @@ class App(tk.Tk):
         else:
             self.after(300, self.choose_gen)
 
+    def _set_icon(self):
+        """The window's own icon (title bar and taskbar on Windows); the build sets the app file's icon."""
+        png = BUNDLED_TOOLS / "icons" / "fh_app.png"
+        try:
+            img = tk.PhotoImage(file=str(png))
+            self._icon = img.subsample(max(1, img.width() // 256))
+            self.iconphoto(True, self._icon)
+        except Exception:
+            pass
+
     def _build(self):
         pad = dict(padx=8, pady=4)
+        # heading: the app icon, then the name in the FamilySearch green of the icon
+        head = ttk.Frame(self)
+        head.pack(fill="x", padx=8, pady=(8, 2))
+        try:
+            self._head_icon = tk.PhotoImage(file=str(BUNDLED_TOOLS / "icons" / "fh_app_48.png"))
+            ttk.Label(head, image=self._head_icon).pack(side="left", padx=(0, 8))
+        except Exception:
+            pass
+        ttk.Label(head, text=APP, foreground=GREEN, font=("TkDefaultFont", 22, "bold")).pack(side="left")
+        ttk.Separator(self).pack(fill="x", padx=8, pady=(4, 2))
+
         top = ttk.Frame(self)
         top.pack(fill="x", **pad)
         ttk.Label(top, text="Genealogy folder:").pack(side="left")
         self.gen_var = tk.StringVar(value="(not chosen)")
-        ttk.Label(top, textvariable=self.gen_var, foreground="#1F4E79").pack(side="left", padx=6)
-        ttk.Button(top, text="Refresh", command=self.refresh).pack(side="right")
-        ttk.Button(top, text="Change…", command=self.choose_gen).pack(side="right", padx=4)
+        ttk.Label(top, textvariable=self.gen_var).pack(side="left", padx=6)   # same colour as the name
+        BlueButton(top, text="Refresh", command=self.refresh).pack(side="right")
+        BlueButton(top, text="Change…", command=self.choose_gen).pack(side="right", padx=4)
 
         panes = ttk.PanedWindow(self, orient="horizontal")
         panes.pack(fill="both", expand=True, **pad)
 
         left = ttk.Frame(panes)
         panes.add(left, weight=1)
-        ttk.Label(left, text="Find a person (name, surname or PID):").pack(anchor="w")
+        find_row = ttk.Frame(left)   # the wording and the box on one line
+        find_row.pack(fill="x")
+        ttk.Label(find_row, text="Find a person below (name, surname or PID):").pack(side="left")
         self.find_var = tk.StringVar()
         self.find_var.trace_add("write", lambda *_: self.fill_people())
-        ttk.Entry(left, textvariable=self.find_var).pack(fill="x", pady=(2, 6))
+        # a plain tk.Entry with fixed colours, so pasted text always shows (dark mode too)
+        self.find_entry = tk.Entry(find_row, textvariable=self.find_var, width=14, bg="white", fg="black",
+                                   insertbackground="black", selectbackground="#A9D1F5", selectforeground="black",
+                                   relief="solid", borderwidth=1, highlightthickness=0)
+        self.find_entry.pack(side="left", fill="x", expand=True, padx=(6, 4), ipady=2)
+        self.find_entry.bind("<Escape>", lambda e: self.clear_find())
+        BlueButton(find_row, text="Clear", command=self.clear_find).pack(side="left")
+        ttk.Label(left, text="Or choose a person below.").pack(anchor="w", pady=(4, 4))
         lf = ttk.Frame(left)
         lf.pack(fill="both", expand=True)
         self.people_lb = tk.Listbox(lf, activestyle="none", exportselection=False)
@@ -332,27 +538,43 @@ class App(tk.Tk):
         self.count_var = tk.StringVar()
         ttk.Label(left, textvariable=self.count_var, foreground="gray").pack(anchor="w")
 
+        # Research is done by Claude, not by this app: this copies the request and opens Claude
+        ttk.Separator(left).pack(fill="x", pady=(8, 6))
+        ttk.Label(left, text="Research a new person in Claude (name and PID):").pack(anchor="w")
+        res_row = ttk.Frame(left)
+        res_row.pack(fill="x", pady=(4, 0))
+        self.research_var = tk.StringVar()
+        self.research_entry = tk.Entry(res_row, textvariable=self.research_var, width=14, bg="white", fg="black",
+                                       insertbackground="black", selectbackground="#A9D1F5",
+                                       selectforeground="black", relief="solid", borderwidth=1,
+                                       highlightthickness=0)
+        self.research_entry.pack(side="left", fill="x", expand=True, padx=(0, 4), ipady=2)
+        self.research_entry.bind("<Return>", lambda e: self.research_in_claude())
+        BlueButton(res_row, text="Research in Claude", command=self.research_in_claude).pack(side="left")
+        ttk.Label(left, text="Leave it empty to research the person chosen above again.",
+                  foreground="gray").pack(anchor="w")
+
         right = ttk.Frame(panes)
         panes.add(right, weight=3)
-        self.name_var = tk.StringVar(value="Choose a person on the left.")
+        self.name_var = tk.StringVar(value="")
         ttk.Label(right, textvariable=self.name_var, font=("TkDefaultFont", 15, "bold")).pack(anchor="w")
         self.info_var = tk.StringVar()
-        ttk.Label(right, textvariable=self.info_var, foreground="gray", wraplength=700).pack(anchor="w", pady=(0, 6))
+        # birth, death, story and research date, in the same colour as the name
+        ttk.Label(right, textvariable=self.info_var, wraplength=700).pack(anchor="w", pady=(0, 6))
 
-        row = ttk.Frame(right)
-        row.pack(fill="x")
+        row = self.data_row = ttk.Frame(right)   # shown only when a person has more than one data file
         ttk.Label(row, text="Data file:").pack(side="left")
         self.data_cb = ttk.Combobox(row, state="readonly", width=50)
         self.data_cb.pack(side="left", padx=6)
         self.data_cb.bind("<<ComboboxSelected>>", lambda e: self.show_info())
 
-        btns = ttk.Frame(right)
+        btns = self.btns = ttk.Frame(right)
         btns.pack(fill="x", pady=8)
-        self.b_log = ttk.Button(btns, text="Build Log", command=self.do_log)
-        self.b_story = ttk.Button(btns, text="Write Story", command=self.do_story)
-        self.b_eval = ttk.Button(btns, text="Family Evaluation", command=self.do_eval)
-        self.b_track = ttk.Button(btns, text="Update Tracker", command=self.do_tracker)
-        self.b_open = ttk.Button(btns, text="Open Folder", command=lambda: self.folder and open_path(self.folder))
+        self.b_log = BlueButton(btns, text="Build Log", command=self.do_log)
+        self.b_story = BlueButton(btns, text="Write Story", command=self.do_story)
+        self.b_eval = BlueButton(btns, text="Family Evaluation", command=self.do_eval)
+        self.b_track = BlueButton(btns, text="Update Tracker", command=self.do_tracker)
+        self.b_open = BlueButton(btns, text="Open Folder", command=lambda: self.folder and open_path(self.folder))
         self.buttons = [self.b_log, self.b_story, self.b_eval, self.b_track, self.b_open]
         for b in self.buttons:
             b.pack(side="left", padx=(0, 6))
@@ -409,13 +631,94 @@ class App(tk.Tk):
         if self.folder:
             self.pick_person(self.folder)
 
+    def research_in_claude(self):
+        text = " ".join(self.research_var.get().split())
+        if not text and self.folder:
+            text = self.folder.name          # "<Full Name> <PID>"
+        if not text:
+            messagebox.showinfo(APP, "Type the person's name and FamilySearch PID, for example\n"
+                                     "John Smith ABCD-123\n\nor choose a person in the list first.")
+            return
+        pids, _ = search_terms(text)
+        if not pids:
+            messagebox.showinfo(APP, "Add the person's FamilySearch PID after the name, for example\n"
+                                     "John Smith ABCD-123\n\nThe PID is on the person's page in FamilySearch.")
+            self.research_entry.focus_set()
+            return
+        if "://" in text or "www." in text:   # a pasted FamilySearch link: keep the name, use the PID
+            text = " ".join([w for w in text.split() if "://" not in w and "www." not in w] + sorted(pids))
+        request = f"research {text}"
+        self.clipboard_clear()
+        self.clipboard_append(request)
+        self.update()                         # keep the copy on the clipboard
+        paste = "Cmd+V" if sys.platform == "darwin" else "Ctrl+V"
+        if sys.platform == "darwin" and mac_can_type() is False:
+            mac_can_type(ask=True)                # macOS shows its own permission message
+            open_mac_settings("Accessibility")
+            messagebox.showinfo(APP, f"Copied:  {request}\n\n"
+                                     "To send requests to Claude for you, this app needs your permission "
+                                     "(you only do this once).\n\n"
+                                     "System Settings is opening at Privacy & Security > Accessibility. "
+                                     "Turn on FH Research Builder (if it isn't listed, click + and add it from "
+                                     "the ! Application Builder folder). Then quit this app, open it again "
+                                     "and click Research in Claude.\n\n"
+                                     f"Or, for now, open Claude, start a new chat, paste ({paste}) and press Return.")
+            return
+        self.status_var.set("Sending to Claude…")
+        self.update()
+        sent, problem = send_to_claude()
+        if sent:
+            self.status_var.set(f"Sent to Claude:  {request}")
+            self.say(f"Sent to Claude: {request}\nWhen Claude has saved the data file, the person appears "
+                     "in the list. Then click Build Log.\n")
+            self.research_var.set("")
+            return
+        self.status_var.set("Ready.")
+        if problem:
+            self.say(f"Couldn't send to Claude directly: {problem}\n")
+        if problem in ("Accessibility", "Automation"):
+            open_mac_settings(problem)
+            extra = (f"\n\nmacOS blocked it. System Settings is opening at Privacy & Security > {problem}. "
+                     + ("Turn on FH Research Builder." if problem == "Accessibility" else
+                        "Under FH Research Builder, tick System Events.")
+                     + " Then quit this app, open it again and try once more.")
+        else:
+            extra = ""
+        opened = open_claude()
+        messagebox.showinfo(APP, f"Couldn't send it to Claude directly, so it's copied:  {request}\n\n"
+                                 + ("Claude is opening. " if opened else
+                                    "Open Claude (the app, or claude.ai in Chrome). ")
+                                 + f"Start a new chat, paste ({paste}) and press Return.\n"
+                                 "Claude in Chrome must be connected for the research.\n\n"
+                                 "When Claude has saved the data file, come back here: the person "
+                                 "appears in the list. Then click Build Log, or ask Claude to build it."
+                                 + extra)
+        self.research_var.set("")
+
+    def check_new_people(self, event=None):
+        # when the window comes back to the front, show any person Claude has added meanwhile
+        if (event is not None and event.widget is not self) or not self.gen or self.busy:
+            return
+        if [p.name for p in find_people(self.gen)] != [p.name for p in self.people]:
+            self.refresh()
+
+    def clear_find(self):
+        self.find_var.set("")
+        self.find_entry.focus_set()
+
     def fill_people(self):
-        words = self.find_var.get().lower().split()
-        self.shown = [p for p in self.people
-                      if all(w in f"{p.parent.name} {p.name}".lower() for w in words)]
+        pids, words = search_terms(self.find_var.get())
+        if pids:   # a PID anywhere in the pasted text (a FamilySearch line or link) finds that person
+            self.shown = [p for p in self.people if (folder_pid(p) or "").upper() in pids]
+        else:
+            self.shown = [p for p in self.people
+                          if all(w in f"{p.parent.name} {p.name}".lower() for w in words)]
         self.people_lb.delete(0, "end")
         for p in self.shown:
             self.people_lb.insert("end", f"{p.name}    ·  {p.parent.name}")
+        if not self.shown and self.people:
+            self.people_lb.insert("end", "No one matches. Click Clear to see everyone.")
+            self.people_lb.itemconfig(0, foreground="gray")
         self.count_var.set(f"{len(self.shown)} of {len(self.people)} people")
 
     def pick_person(self, folder=None):
@@ -423,13 +726,24 @@ class App(tk.Tk):
             sel = self.people_lb.curselection()
             if not sel:
                 return
+            if sel[0] >= len(self.shown):   # the "No one matches" line
+                self.people_lb.selection_clear(0, "end")
+                return
             folder = self.shown[sel[0]]
         self.folder = folder
         jd = folder / "json_data"
-        self.data_files = sorted(visible(jd.glob("data_*.json")), key=lambda p: p.stat().st_mtime, reverse=True)
+        found = sorted(visible(jd.glob("data_*.json")), key=lambda p: p.stat().st_mtime, reverse=True)
+        # use only data files for this person: their PID must match the folder's PID
+        pid = folder_pid(folder)
+        self.data_files = [p for p in found if not pid or data_pid(p) == pid]
+        self.skipped = [p for p in found if p not in self.data_files]
         self.eval_files = sorted(visible(jd.glob("evaldata_*.json")), key=lambda p: p.stat().st_mtime, reverse=True)
         self.data_cb["values"] = [p.name for p in self.data_files] or ["(no data_ file)"]
         self.data_cb.current(0)
+        if len(self.data_files) > 1:
+            self.data_row.pack(fill="x", before=self.btns)
+        else:
+            self.data_row.pack_forget()
         self.name_var.set(folder.name)
         self.show_info()
         self.fill_files()
@@ -452,6 +766,8 @@ class App(tk.Tk):
                 bits.append(f"Could not read {dp.name}: {e}")
         if self.eval_files:
             bits.append(f"family evaluation data: {self.eval_files[0].name}")
+        for p in getattr(self, "skipped", []):
+            bits.append(f"ignored {p.name}: it is for another person (PID {data_pid(p) or 'unknown'})")
         self.info_var.set("   ·   ".join(bits))
         self.set_buttons()
 
