@@ -596,7 +596,7 @@ class App(tk.Tk):
         # these send a request to Claude, which does the research or writing
         ask = ttk.Frame(right)
         ask.pack(fill="x", pady=(6, 8))
-        ttk.Label(ask, text="Ask Claude:").pack(side="left", padx=(0, 6))
+        ttk.Label(ask, text="Ask Claude to:").pack(side="left", padx=(0, 6))
         self.b_rerun = BlueButton(ask, text="Rerun Research", command=lambda: self.ask_claude("rerun"))
         self.b_write = BlueButton(ask, text="Write Story", command=lambda: self.ask_claude("story"))
         self.b_family = BlueButton(ask, text="Evaluate Family", command=lambda: self.ask_claude("evaluate"))
