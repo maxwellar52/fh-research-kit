@@ -1,12 +1,30 @@
-"""tracker.py — add or replace a row in Research_Tracker.xlsx from data_<Name>.json.
-Usage: python3 tracker.py Research_Tracker.xlsx data.json"""
+"""tracker.py — add or update a row in Research_Tracker.xlsx from a JSON file's tracker_entry.
+Usage: python3 tracker.py Research_Tracker.xlsx data.json
+
+Works with data_<Name>.json (research logs) and evaldata_<Father>.json (Family Evaluations).
+The row is found by PID (column B). On an existing row only the columns named in
+tracker_entry are changed, so a log re-run keeps the Family Evaluation columns and an
+evaluation keeps the log columns. A column named in tracker_entry that the sheet lacks
+is added at the right, styled like the last header."""
 import sys, json, openpyxl, copy
 wb = openpyxl.load_workbook(sys.argv[1]); ws = wb['Tracker']
 e = json.load(open(sys.argv[2], encoding='utf-8'))['tracker_entry']
 head = [c.value for c in ws[1]]
-row = next((r for r in range(2, ws.max_row + 1) if ws.cell(r, 2).value == e['PID']), ws.max_row + 1)
+for h in e:
+    if h not in head:
+        last = ws.cell(1, len(head))
+        c = ws.cell(1, len(head) + 1, h); c._style = copy.copy(last._style)
+        ws.cell(2, c.column)._style = copy.copy(ws.cell(2, last.column)._style)
+        ws.column_dimensions[c.column_letter].width = ws.column_dimensions[last.column_letter].width or 30
+        head.append(h)
+row = next((r for r in range(2, ws.max_row + 1) if ws.cell(r, 2).value == e['PID']), None)
+new = row is None
+if new:
+    row = ws.max_row + 1
 for ci, h in enumerate(head, 1):
+    if not new and h not in e:
+        continue
     c = ws.cell(row, ci, e.get(h, ''))
     if row > 2:
         c._style = copy.copy(ws.cell(2, ci)._style)
-wb.save(sys.argv[1]); print('tracker row', row)
+wb.save(sys.argv[1]); print('tracker row', row, '(new)' if new else '(updated)')
