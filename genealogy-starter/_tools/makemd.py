@@ -17,7 +17,7 @@ L += ['## 2. Vital Events', '']; table(['Event', 'Date', 'Location and evidence'
 L += ['## 3. Spouse(s)', '']; table(['Spouse Name', 'Marriage Date and Location / Notes'], D['spouses'])
 L += ['## 4. Child(ren)', '']; table(['Child Name', 'Identification and Notes'], D['children'])
 L += ['## 5. Sources', '', link(D['sources_note']), '']
-table(['#', 'Source Citation', 'Repository / URL', 'Attached in FS? (Y/N)', 'Date Accessed', 'Findings / Notes'], D['sources'])
+table(['#', 'Source Citation', 'Repository / URL', 'Attached in FS? (Y/N/D)', 'Date Accessed', 'Findings / Notes'], D['sources'])
 L += ['## 6. Research Notes', '']
 for h, ps in D['notes']:
     L += [f'### {h}', ''] + [link(p) + '\n' for p in ps]

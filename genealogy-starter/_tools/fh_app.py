@@ -210,19 +210,31 @@ def send_to_claude():
     "Accessibility" or "Automation" when a Mac permission is missing, else a short error or ""."""
     try:
         if sys.platform == "darwin":
+            # wait (up to 10 seconds) until Claude is really in front, so the keys can't go to another window
             script = ('tell application "Claude" to activate\n'
-                      'delay 1.5\n'
                       'tell application "System Events"\n'
-                      '  if name of first application process whose frontmost is true is not "Claude" then error "Claude did not come to the front."\n'
+                      '  repeat 20 times\n'
+                      '    if exists (application process "Claude") then\n'
+                      '      set frontmost of application process "Claude" to true\n'
+                      '      if frontmost of application process "Claude" then exit repeat\n'
+                      '    end if\n'
+                      '    delay 0.5\n'
+                      '  end repeat\n'
+                      '  if not (frontmost of application process "Claude") then error "Claude did not come to the front."\n'
+                      '  delay 1\n'
                       '  keystroke "n" using command down\n'
-                      '  delay 1.5\n'
+                      '  delay 2\n'
+                      '  if not (frontmost of application process "Claude") then error "Claude lost the front before pasting."\n'
                       '  keystroke "v" using command down\n'
-                      '  delay 0.5\n'
+                      '  delay 0.7\n'
                       '  key code 36\n'
                       'end tell')
-            r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=60)
-            if r.returncode == 0:
-                return True, ""
+            for attempt in range(2):
+                r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=60)
+                if r.returncode == 0:
+                    return True, ""
+                if "-1743" in r.stderr or "-1719" in r.stderr or "-25211" in r.stderr:
+                    break                              # a permission problem: trying again won't help
             err = (r.stderr or "").strip()
             if "-1743" in err:                      # not allowed to control System Events
                 return False, "Automation"
@@ -708,7 +720,7 @@ class App(tk.Tk):
                         "Under FH Research Builder, tick System Events.")
                      + " Then quit this app, open it again and try once more.")
         else:
-            extra = ""
+            extra = f"\n\n(Reason: {problem})" if problem else ""
         opened = open_claude()
         messagebox.showinfo(APP, f"Couldn't send it to Claude directly, so it's copied:  {request}\n\n"
                                  + ("Claude is opening. " if opened else

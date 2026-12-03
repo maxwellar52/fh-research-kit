@@ -21,7 +21,8 @@ own record is attached with RecordSeek is found even when the titles differ.
 
 --apply changes only log sources that are matched and not already "Y": the column becomes
 "Y" and "Attached (matched by record ID <id>, <date>)" is added to the notes. It never sets a
-source to "N"; a source with no ID match is listed for checking by hand.
+source to "N" and never changes a "D" (duplicate of a FamilySearch source); a source with
+no ID match is listed for checking by hand.
 """
 import json
 import re
@@ -156,6 +157,11 @@ def main():
         note_hit = next((k for k in note_keys if k in tree_ids), None)
         was = str(row[3]) if len(row) > 3 else ""
         other_hit = next((k for k in main_keys if k in other_ids), None)
+        if was.upper().startswith("D"):
+            if hit:
+                used.add(tree_ids[hit])
+            print(f"  S{row[0]}: duplicate ({was}), left as D" + (f"; its own record {hit} is also attached" if hit else "") + f"  [{', '.join(keys) or 'no record ID'}]")
+            continue
         if not hit and other_hit:
             print(f"  S{row[0]}: ID {other_hit} appears in attached source {other_ids[other_hit]}) only as a second link (another person in the record, or a link in its notes): check by hand  [{', '.join(keys)}]")
             continue
