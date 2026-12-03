@@ -570,13 +570,25 @@ class App(tk.Tk):
 
         btns = self.btns = ttk.Frame(right)
         btns.pack(fill="x", pady=8)
-        self.b_log = BlueButton(btns, text="Build Log", command=self.do_log)
-        self.b_story = BlueButton(btns, text="Write Story", command=self.do_story)
-        self.b_eval = BlueButton(btns, text="Family Evaluation", command=self.do_eval)
+        self.b_log = BlueButton(btns, text="Rebuild Log", command=self.do_log)
+        self.b_story = BlueButton(btns, text="Rebuild Story", command=self.do_story)
+        self.b_eval = BlueButton(btns, text="Rebuild Evaluation", command=self.do_eval)
         self.b_track = BlueButton(btns, text="Update Tracker", command=self.do_tracker)
         self.b_open = BlueButton(btns, text="Open Folder", command=lambda: self.folder and open_path(self.folder))
         self.buttons = [self.b_log, self.b_story, self.b_eval, self.b_track, self.b_open]
         for b in self.buttons:
+            b.pack(side="left", padx=(0, 6))
+        ttk.Label(right, text="The Rebuild buttons remake the files from the data Claude saved; they do no new research.",
+                  foreground="gray").pack(anchor="w")
+
+        # these send a request to Claude, which does the research or writing
+        ask = ttk.Frame(right)
+        ask.pack(fill="x", pady=(6, 8))
+        ttk.Label(ask, text="Ask Claude:").pack(side="left", padx=(0, 6))
+        self.b_rerun = BlueButton(ask, text="Rerun Research", command=lambda: self.ask_claude("rerun"))
+        self.b_write = BlueButton(ask, text="Write Story", command=lambda: self.ask_claude("story"))
+        self.b_family = BlueButton(ask, text="Evaluate Family", command=lambda: self.ask_claude("evaluate"))
+        for b in (self.b_rerun, self.b_write, self.b_family):
             b.pack(side="left", padx=(0, 6))
 
         ttk.Label(right, text="Files in this folder (double-click to open):").pack(anchor="w")
@@ -647,7 +659,21 @@ class App(tk.Tk):
             return
         if "://" in text or "www." in text:   # a pasted FamilySearch link: keep the name, use the PID
             text = " ".join([w for w in text.split() if "://" not in w and "www." not in w] + sorted(pids))
-        request = f"research {text}"
+        self.send_request(f"research {text}")
+        self.research_var.set("")
+
+    def ask_claude(self, what):
+        """Send a request about the person chosen in the list: rerun, write the story or evaluate the family."""
+        if not self.folder:
+            return
+        who = self.folder.name                 # "<Full Name> <PID>"
+        request = {"rerun": f"rerun {who}",
+                   "story": f"write the story for {who}",
+                   "evaluate": f"evaluate this family: {who} and their spouse and children"}[what]
+        self.send_request(request)
+
+    def send_request(self, request):
+        """Send a request to a new chat in Claude, or copy it for pasting if the app can't send it."""
         self.clipboard_clear()
         self.clipboard_append(request)
         self.update()                         # keep the copy on the clipboard
@@ -669,9 +695,8 @@ class App(tk.Tk):
         sent, problem = send_to_claude()
         if sent:
             self.status_var.set(f"Sent to Claude:  {request}")
-            self.say(f"Sent to Claude: {request}\nWhen Claude has saved the data file, the person appears "
-                     "in the list. Then click Build Log.\n")
-            self.research_var.set("")
+            self.say(f"Sent to Claude: {request}\nClaude in Chrome must be connected. Claude saves the data "
+                     "file and builds the files; the list updates when you come back to this window.\n")
             return
         self.status_var.set("Ready.")
         if problem:
@@ -690,10 +715,8 @@ class App(tk.Tk):
                                     "Open Claude (the app, or claude.ai in Chrome). ")
                                  + f"Start a new chat, paste ({paste}) and press Return.\n"
                                  "Claude in Chrome must be connected for the research.\n\n"
-                                 "When Claude has saved the data file, come back here: the person "
-                                 "appears in the list. Then click Build Log, or ask Claude to build it."
+                                 "When Claude has finished, come back here: the list updates by itself."
                                  + extra)
-        self.research_var.set("")
 
     def check_new_people(self, event=None):
         # when the window comes back to the front, show any person Claude has added meanwhile
@@ -701,6 +724,12 @@ class App(tk.Tk):
             return
         if [p.name for p in find_people(self.gen)] != [p.name for p in self.people]:
             self.refresh()
+        elif self.folder and self.folder.is_dir():
+            chosen = self.data_cb.get()
+            self.pick_person(self.folder)          # show files Claude made for this person meanwhile
+            if chosen in self.data_cb["values"] and chosen != self.data_cb.get():
+                self.data_cb.set(chosen)           # keep the data file that was chosen
+                self.show_info()
 
     def clear_find(self):
         self.find_var.set("")
@@ -792,7 +821,8 @@ class App(tk.Tk):
             except Exception:
                 pass
         states = {self.b_log: dp, self.b_story: has_story, self.b_eval: self.folder and self.eval_files,
-                  self.b_track: dp, self.b_open: self.folder}
+                  self.b_track: dp, self.b_open: self.folder,
+                  self.b_rerun: dp, self.b_write: dp, self.b_family: self.folder and folder_pid(self.folder)}
         for b, ok in states.items():
             b.state(["!disabled"] if ok and not self.busy else ["disabled"])
 
@@ -858,12 +888,12 @@ class App(tk.Tk):
     def do_log(self):
         if self.tracker_open() or not self.confirm_replace("Log_", "research log"):
             return
-        self.start("Build Log", job_build_log, self.data_path())
+        self.start("Rebuild Log", job_build_log, self.data_path())
 
     def do_story(self):
         if self.tracker_open() or not self.confirm_replace("Story_", "story"):
             return
-        self.start("Write Story", job_write_story, self.data_path())
+        self.start("Rebuild Story", job_write_story, self.data_path())
 
     def do_eval(self):
         ep = self.eval_files[0]
@@ -878,7 +908,7 @@ class App(tk.Tk):
             return
         if not self.confirm_replace("Family Evaluation_", "family evaluation", (".docx", ".pdf", ".md")):
             return
-        self.start("Family Evaluation", job_evaluate, ep, stem.strip())
+        self.start("Rebuild Evaluation", job_evaluate, ep, stem.strip())
 
     def do_tracker(self):
         if self.tracker_open():

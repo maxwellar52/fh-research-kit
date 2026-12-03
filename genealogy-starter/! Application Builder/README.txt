@@ -18,7 +18,9 @@ A shortcut opens the app where it is, and keeps working after every rebuild.
 What the app does
 -----------------
 FH Research Builder is a window with buttons that builds research logs, stories, family
-evaluations and tracker rows from the data files Claude saves.
+evaluations and tracker rows from the data files Claude saves. The Rebuild buttons only remake
+files from that saved data. The Ask Claude buttons (Rerun Research, Write Story, Evaluate
+Family) send a request about the chosen person to Claude, which does the new work.
 The research itself is done by Claude. To start it, type a name and PID under the list
 and click Research in Claude: the app opens a new chat in the Claude desktop app and sends
 the request. On a Mac, the first time, the app opens System Settings > Privacy & Security >
