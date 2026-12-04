@@ -601,7 +601,9 @@ class App(tk.Tk):
         self.b_rerun = BlueButton(ask, text="Rerun Research", command=lambda: self.ask_claude("rerun"))
         self.b_write = BlueButton(ask, text="Write Story", command=lambda: self.ask_claude("story"))
         self.b_family = BlueButton(ask, text="Evaluate Family", command=lambda: self.ask_claude("evaluate"))
-        for b in (self.b_rerun, self.b_write, self.b_family):
+        self.b_upload = BlueButton(ask, text="Upload Log", command=lambda: self.ask_claude("upload"))
+        self.b_upstory = BlueButton(ask, text="Upload Story", command=lambda: self.ask_claude("upload_story"))
+        for b in (self.b_rerun, self.b_write, self.b_family, self.b_upload, self.b_upstory):
             b.pack(side="left", padx=(0, 6))
 
         ttk.Label(right, text="Files in this folder (double-click to open):").pack(anchor="w")
@@ -676,13 +678,16 @@ class App(tk.Tk):
         self.research_var.set("")
 
     def ask_claude(self, what):
-        """Send a request about the person chosen in the list: rerun, write the story or evaluate the family."""
+        """Send a request about the person chosen in the list: rerun, write the story, evaluate the family,
+        or upload the log or story to FamilySearch Memories."""
         if not self.folder:
             return
         who = self.folder.name                 # "<Full Name> <PID>"
         request = {"rerun": f"rerun {who}",
                    "story": f"write the story for {who}",
-                   "evaluate": f"evaluate this family: {who} and their spouse and children"}[what]
+                   "evaluate": f"evaluate this family: {who} and their spouse and children",
+                   "upload": f"upload the log for {who} to FamilySearch Memories",
+                   "upload_story": f"upload the story for {who} to FamilySearch Memories"}[what]
         self.send_request(request)
 
     def send_request(self, request):
@@ -842,7 +847,9 @@ class App(tk.Tk):
                 pass
         states = {self.b_log: dp, self.b_story: has_story, self.b_eval: self.folder and self.eval_files,
                   self.b_track: dp, self.b_open: self.folder, self.b_fs: self.folder and folder_pid(self.folder),
-                  self.b_rerun: dp, self.b_write: dp, self.b_family: self.folder and folder_pid(self.folder)}
+                  self.b_rerun: dp, self.b_write: dp, self.b_family: self.folder and folder_pid(self.folder),
+                  self.b_upload: self.folder and folder_pid(self.folder) and old_files(self.folder, "Log_", (".pdf",)),
+                  self.b_upstory: self.folder and folder_pid(self.folder) and old_files(self.folder, "Story_", (".pdf",))}
         for b, ok in states.items():
             b.state(["!disabled"] if ok and not self.busy else ["disabled"])
 
