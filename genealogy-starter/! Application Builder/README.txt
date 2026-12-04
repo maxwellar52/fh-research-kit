@@ -27,6 +27,13 @@ the request. On a Mac, the first time, the app opens System Settings > Privacy &
 Accessibility: turn on FH Research Builder, then quit and reopen the app. If it can't send,
 it copies the request for you to paste.
 
+The window has two tabs at the top. Builder is the screen described above. Upload Status
+lists every person in the tracker, with whether their log, story and Family Evaluation are
+uploaded to FamilySearch Memories (a date), not uploaded, out of date (a newer version was
+made after the upload) or not known. Use Show to list only what still needs uploading, and
+the "Uploaded Today" buttons to record an upload you made yourself. Double-click a person
+to open them on the Builder tab.
+
 On a Mac the build signs the app with a certificate it makes once in your login keychain
 (FH Research Builder Signing), so the permission stays after a rebuild. The first build asks
 "codesign wants to access key": type your Mac login password and click Always Allow.

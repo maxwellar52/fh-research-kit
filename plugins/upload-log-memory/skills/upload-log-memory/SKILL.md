@@ -54,7 +54,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 
 ## 6. Record and report
 
-1. In json_data/data_<Full Name>.json, add to `tracker_entry` Status: "Log uploaded to FS Memories <date>" (or "Log Memory replaced <date>"). Then run from Genealogy/_tools: `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"`. Don't rebuild the log, so the uploaded PDF stays the same as the file in the folder.
+1. In json_data/data_<Full Name>.json, add to `tracker_entry` Status: "Log uploaded to FS Memories <date>" (or "Log Memory replaced <date>"). Then run from Genealogy/_tools: `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"`. Then run `python3 upload_status.py <PID> log uploaded` to put today's date in the "Log uploaded" column. Don't rebuild the log, so the uploaded PDF stays the same as the file in the folder.
 2. Close the tabs you opened.
 3. Tell the user briefly: the Memory title, the person's Memories tab URL, the visibility, and whether an older log Memory was deleted or kept.
 4. If the user was asked this from fh-build-log, go on to its story question next.

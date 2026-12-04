@@ -68,7 +68,7 @@ Tell the user briefly:
 - anyone skipped, and why (not in tree, private to someone else, merged, not found)
 - whether the old Memory was deleted or kept
 
-Don't change the log, the story or the tracker. Close the tabs you opened.
+Don't change the log or the story. Record the upload in the tracker: run from Genealogy/_tools `python3 upload_status.py <PID> story uploaded` (today's date in "Story uploaded"); change nothing else in the tracker. Close the tabs you opened.
 
 ## Rules
 

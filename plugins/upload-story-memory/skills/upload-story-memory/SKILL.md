@@ -59,7 +59,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
    - the Memory title and its URL
    - how many people were tagged, out of how many PIDs in the list
    - anyone skipped, and why (not in tree, private to someone else, merged, not found, tagging failed)
-4. Don't change the log, the story or the tracker. If the user wants the upload recorded, they will ask.
+4. Don't change the log or the story. Record the upload in the tracker: run from Genealogy/_tools `python3 upload_status.py <PID> story uploaded` (today's date in "Story uploaded"); change nothing else in the tracker.
 5. Close the tabs you opened.
 
 ## Rules

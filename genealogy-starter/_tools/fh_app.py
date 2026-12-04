@@ -347,6 +347,19 @@ def update_tracker(gen, tools, data, out, **changes):
         return run_script(tools, "tracker.py", tracker, tmp, out=out)
 
 
+def mark_upload(gen, pid, kind, action, out, date=None):
+    """Set the tracker's "Log uploaded", "Story uploaded" or "Evaluation uploaded" column with
+    upload_status.py: action is "uploaded", "rebuilt" (a new version now needs uploading) or "no"."""
+    tracker = Path(gen) / TRACKER
+    if not pid or not tracker.is_file():
+        return False
+    tools = Path(gen) / "_tools"
+    if not (tools / "upload_status.py").is_file():
+        tools = BUNDLED_TOOLS
+    args = [pid, kind, action] + ([date] if date else []) + ["--tracker", tracker]
+    return run_script(tools, "upload_status.py", *args, out=out)
+
+
 def make_pdf(tools, docx, out):
     out.write("Making the PDF (Word or LibreOffice)…\n")
     if not run_script(tools, "topdf.py", docx, out=out):
@@ -374,6 +387,7 @@ def job_build_log(gen, folder, data_path, out):
     old_docx = next((t for t in moved if t.suffix == ".docx"), None)
     update_tracker(gen, tools, D, out, Log_file=docx.name,
                    Superseded_copy=f"Superseded/{old_docx.name}" if old_docx else None)
+    mark_upload(gen, D.get("pid") or folder_pid(folder), "log", "rebuilt", out)
     out.write(f"\n✓ Log built: {docx.name}" + ("" if pdf_ok else "  (no PDF)") + "\n")
 
 
@@ -393,6 +407,7 @@ def job_write_story(gen, folder, data_path, out):
         raise Stop("The story was not built (see the messages above).")
     pdf_ok = make_pdf(tools, base.with_name(base.name + ".docx"), out)
     update_tracker(gen, tools, D, out, **{"Story (Y/N)": "Y"})
+    mark_upload(gen, D.get("pid") or folder_pid(folder), "story", "rebuilt", out)
     out.write(f"\n✓ Story built: {base.name}" + ("" if pdf_ok else "  (no PDF)") + "\n"
               "The People in this story list is made by Claude, not by this app.\n")
 
@@ -403,6 +418,7 @@ def job_evaluate(gen, folder, eval_path, stem, out):
     out.write(f"Building {stem}.docx…\n")
     if not run_script(tools, "evaluate.py", eval_path, folder / stem, "--pdf", out=out):
         raise Stop("The evaluation was not built (see the messages above).")
+    mark_upload(gen, folder_pid(folder), "evaluation", "rebuilt", out)
     out.write(f"\n✓ Family Evaluation built: {stem}\n")
 
 
@@ -521,8 +537,21 @@ class App(tk.Tk):
         BlueButton(top, text="Refresh", command=self.refresh).pack(side="right")
         BlueButton(top, text="Change…", command=self.choose_gen).pack(side="right", padx=4)
 
-        panes = ttk.PanedWindow(self, orient="horizontal")
-        panes.pack(fill="both", expand=True, **pad)
+        self.status_var = tk.StringVar(value="Ready.")
+        ttk.Label(self, textvariable=self.status_var, relief="sunken", anchor="w").pack(fill="x", side="bottom")
+
+        # tabs across the top, like a web browser: the Builder, and the Upload Status report
+        self.nb = ttk.Notebook(self)
+        self.nb.pack(fill="both", expand=True, **pad)
+        builder = ttk.Frame(self.nb)
+        self.nb.add(builder, text="   Builder   ")
+        self.up_tab = ttk.Frame(self.nb, padding=6)
+        self.nb.add(self.up_tab, text="   Upload Status   ")
+        self.nb.bind("<<NotebookTabChanged>>", lambda e: self.nb.select() == str(self.up_tab) and self.fill_uploads())
+        self._build_uploads(self.up_tab)
+
+        panes = ttk.PanedWindow(builder, orient="horizontal")
+        panes.pack(fill="both", expand=True, pady=(4, 0))
 
         left = ttk.Frame(panes)
         panes.add(left, weight=1)
@@ -625,9 +654,232 @@ class App(tk.Tk):
         self.log_txt.pack(side="left", fill="both", expand=True)
         tsb.pack(side="right", fill="y")
 
-        self.status_var = tk.StringVar(value="Ready.")
-        ttk.Label(self, textvariable=self.status_var, relief="sunken", anchor="w").pack(fill="x", side="bottom")
         self.set_buttons()
+
+    # ----- the Upload Status tab -----
+
+    UP_COLS = (("name", "Person", 260), ("pid", "PID", 90), ("family", "Family", 150),
+               ("log", "Log", 170), ("story", "Story", 170), ("evaluation", "Family Evaluation", 170),
+               ("logdate", "Log date", 140))
+    UP_SHOW = ("Everyone", "Needs uploading (not uploaded or out of date)", "Not known (check in FamilySearch)",
+               "Everything uploaded")
+
+    def _build_uploads(self, tab):
+        ttk.Label(tab, text="Logs, stories and Family Evaluations uploaded to FamilySearch Memories, from the "
+                            "tracker's upload columns. Double-click a person to open them in the Builder.",
+                  foreground="gray").pack(anchor="w")
+        bar = ttk.Frame(tab)
+        bar.pack(fill="x", pady=(6, 6))
+        ttk.Label(bar, text="Show:").pack(side="left")
+        self.up_show = ttk.Combobox(bar, state="readonly", width=44, values=self.UP_SHOW)
+        self.up_show.current(0)
+        self.up_show.pack(side="left", padx=(6, 10))
+        self.up_show.bind("<<ComboboxSelected>>", lambda e: self.fill_uploads())
+        ttk.Label(bar, text="Find:").pack(side="left")
+        self.up_find = tk.StringVar()
+        self.up_find.trace_add("write", lambda *_: self.fill_uploads())
+        tk.Entry(bar, textvariable=self.up_find, width=18, bg="white", fg="black", insertbackground="black",
+                 relief="solid", borderwidth=1, highlightthickness=0).pack(side="left", padx=(6, 10), ipady=2)
+        BlueButton(bar, text="Refresh", command=self.fill_uploads).pack(side="right")
+
+        tf = ttk.Frame(tab)
+        tf.pack(fill="both", expand=True)
+        self.up_tree = ttk.Treeview(tf, columns=[c[0] for c in self.UP_COLS], show="headings", selectmode="browse")
+        for key, title, width in self.UP_COLS:
+            self.up_tree.heading(key, text=title, command=lambda k=key: self.sort_uploads(k))
+            self.up_tree.column(key, width=width, anchor="w", stretch=key in ("name", "family"))
+        ysb = ttk.Scrollbar(tf, command=self.up_tree.yview)
+        self.up_tree.config(yscrollcommand=ysb.set)
+        self.up_tree.pack(side="left", fill="both", expand=True)
+        ysb.pack(side="right", fill="y")
+        self.up_tree.tag_configure("needs", background="#FBE3E1", foreground="black")
+        self.up_tree.tag_configure("check", background="#FFF4D6", foreground="black")
+        self.up_tree.tag_configure("done", background="#E6F2DA", foreground="black")
+        self.up_tree.bind("<Double-1>", lambda e: self.open_upload_person())
+        self.up_tree.bind("<<TreeviewSelect>>", lambda e: self.set_up_buttons())
+
+        marks = ttk.Frame(tab)
+        marks.pack(fill="x", pady=(6, 0))
+        ttk.Label(marks, text="For the chosen person:").pack(side="left", padx=(0, 6))
+        self.b_mark = {}
+        for kind, label in (("log", "Log"), ("story", "Story"), ("evaluation", "Evaluation")):
+            b = BlueButton(marks, text=f"{label} Uploaded Today", command=lambda k=kind: self.mark_chosen(k, "uploaded"))
+            b.pack(side="left", padx=(0, 6))
+            self.b_mark[kind] = b
+        self.b_mark_open = BlueButton(marks, text="Open in Builder", command=self.open_upload_person)
+        self.b_mark_open.pack(side="left", padx=(0, 6))
+        self.up_count = tk.StringVar()
+        ttk.Label(tab, textvariable=self.up_count, foreground="gray").pack(anchor="w", pady=(6, 0))
+        ttk.Label(tab, text="✓ uploaded (date)   ✗ not uploaded   ⚠ out of date: a newer version was made after "
+                            "the upload   ? not known: check FamilySearch, then mark it   — no such file",
+                  foreground="gray").pack(anchor="w")
+        self.up_rows, self.up_sort = [], ("name", False)
+        self.set_up_buttons()
+
+    @staticmethod
+    def _parse_day(v):
+        """A tracker date ("3 Dec 2026", "2026-11-21", "3 Dec 2026 (re-run 1)" or a datetime) as a date."""
+        if isinstance(v, datetime.datetime):
+            return v.date()
+        if isinstance(v, datetime.date):
+            return v
+        s = str(v or "")
+        for pat, fmt in ((r"\d{4}-\d{2}-\d{2}", "%Y-%m-%d"), (r"\d{1,2} \w{3} \d{4}", "%d %b %Y")):
+            m = re.search(pat, s)
+            if m:
+                try:
+                    return datetime.datetime.strptime(m.group(0), fmt).date()
+                except ValueError:
+                    pass
+        return None
+
+    def _up_state(self, value, has_file, made=None):
+        """(state, text) for one upload cell. made is the date the current file was made, if known."""
+        v = str(value or "").strip()
+        if not has_file:
+            return "none", "—"
+        if v.startswith("Out of date"):
+            return "old", "⚠ " + v
+        up = self._parse_day(v) if re.fullmatch(r"\d{1,2} \w{3} \d{4}", v) else None
+        if up:
+            if made and made > up:
+                return "old", f"⚠ Out of date (uploaded {v})"
+            return "done", "✓ " + v
+        if v == "Yes":
+            return "done", "✓ Uploaded"
+        if v == "No":
+            return "needs", "✗ Not uploaded"
+        return "check", "? Not known"
+
+    def load_uploads(self):
+        """One row per person in the tracker, plus person folders the tracker doesn't have yet."""
+        rows = []
+        tracker = self.gen and self.gen / TRACKER
+        seen = set()
+        if tracker and tracker.is_file():
+            try:
+                import openpyxl
+                ws = openpyxl.load_workbook(tracker, read_only=True)["Tracker"]
+                it = ws.iter_rows(values_only=True)
+                head = [str(h or "") for h in next(it)]
+                col = lambda r, h: r[head.index(h)] if h in head and head.index(h) < len(r) else None
+                for r in it:
+                    pid = col(r, "PID")
+                    if not pid:
+                        continue
+                    seen.add(str(pid).upper())
+                    folder = str(col(r, "Folder") or "")
+                    family = next((part for part in folder.replace("\\", "/").split("/") if part.endswith(" Family")), "")
+                    has_story = str(col(r, "Story (Y/N)") or "").startswith("Y")
+                    made = self._parse_day(col(r, "Log date"))
+                    states = {"log": self._up_state(col(r, "Log uploaded"), bool(col(r, "Log file")), made),
+                              "story": self._up_state(col(r, "Story uploaded"), has_story),
+                              "evaluation": self._up_state(col(r, "Evaluation uploaded"), bool(col(r, "Family Evaluation")),
+                                                           self._parse_day(col(r, "Evaluation date")))}
+                    logdate = col(r, "Log date")
+                    if made and (isinstance(logdate, (datetime.date, datetime.datetime))
+                                 or re.match(r"\d{4}-\d{2}-\d{2}", str(logdate))):
+                        logdate = f"{made.day} {made.strftime('%b %Y')}"   # the tracker has both styles
+                    rows.append({"name": str(col(r, "Name") or ""), "pid": str(pid), "family": family,
+                                 "states": states, "logdate": str(logdate or "")})
+            except Exception as e:
+                self.up_count.set(f"Could not read {TRACKER}: {e}")
+        for p in self.people:   # folders with no tracker row
+            pid = folder_pid(p)
+            if pid and pid.upper() not in seen:
+                rows.append({"name": p.name[: -len(pid)].strip(), "pid": pid, "family": p.parent.name,
+                             "states": {k: ("check", "? Not in tracker") for k in ("log", "story", "evaluation")},
+                             "logdate": ""})
+        return rows
+
+    def fill_uploads(self):
+        if not hasattr(self, "up_tree"):
+            return
+        self.up_rows = self.load_uploads()
+        show = self.up_show.current()
+        pids, words = search_terms(self.up_find.get())
+        key, rev = self.up_sort
+        rows = sorted(self.up_rows, key=lambda r: (r["states"][key][1] if key in r["states"] else r[key]).lower(),
+                      reverse=rev)
+        self.up_tree.delete(*self.up_tree.get_children())
+        totals = {k: {"done": 0, "needs": 0, "old": 0, "check": 0, "none": 0} for k in ("log", "story", "evaluation")}
+        shown = 0
+        for r in rows:
+            st = {s for s, _ in r["states"].values()}
+            if show == 1 and not st & {"needs", "old"}:
+                continue
+            if show == 2 and "check" not in st:
+                continue
+            if show == 3 and (st - {"done", "none"} or "done" not in st):
+                continue
+            if pids and r["pid"].upper() not in pids:
+                continue
+            if words and not all(w in f"{r['name']} {r['family']}".lower() for w in words):
+                continue
+            for k, (s, _) in r["states"].items():
+                totals[k][s] += 1
+            tag = "needs" if st & {"needs", "old"} else "check" if "check" in st else "done" if "done" in st else ""
+            self.up_tree.insert("", "end", iid=r["pid"], tags=(tag,),
+                                values=(r["name"], r["pid"], r["family"], r["states"]["log"][1],
+                                        r["states"]["story"][1], r["states"]["evaluation"][1], r["logdate"]))
+            shown += 1
+        say = lambda k, n: (f"{n}: {totals[k]['done']} uploaded, {totals[k]['needs']} not uploaded, "
+                            f"{totals[k]['old']} out of date, {totals[k]['check']} not known")
+        self.up_count.set(f"{shown} of {len(self.up_rows)} people.   " + "   ·   ".join(
+            (say("log", "Logs"), say("story", "Stories"), say("evaluation", "Evaluations"))))
+        self.set_up_buttons()
+
+    def sort_uploads(self, key):
+        k, rev = self.up_sort
+        self.up_sort = (key, not rev if k == key else False)
+        self.fill_uploads()
+
+    def chosen_upload(self):
+        sel = self.up_tree.selection()
+        return next((r for r in self.up_rows if sel and r["pid"] == sel[0]), None)
+
+    def set_up_buttons(self):
+        r = self.chosen_upload() if hasattr(self, "up_tree") else None
+        for kind, b in getattr(self, "b_mark", {}).items():
+            ok = r and r["states"][kind][0] in ("needs", "old", "check") and r["states"][kind][1] != "? Not in tracker"
+            b.state(["!disabled"] if ok and not self.busy else ["disabled"])
+        if hasattr(self, "b_mark_open"):
+            self.b_mark_open.state(["!disabled"] if r else ["disabled"])
+
+    def mark_chosen(self, kind, action):
+        r = self.chosen_upload()
+        if not r or self.tracker_open():
+            return
+        what = {"log": "log", "story": "story", "evaluation": "Family Evaluation"}[kind]
+        if not messagebox.askyesno(APP, f"Record in the tracker that the {what} for {r['name']} ({r['pid']}) "
+                                        f"was uploaded to FamilySearch Memories today?"):
+            return
+        out = Writer(self.q)
+        if mark_upload(self.gen, r["pid"], kind, action, out):
+            self.status_var.set(f"Tracker updated: {what} for {r['name']} uploaded today.")
+        else:
+            self.status_var.set("The tracker was not updated — see Progress on the Builder tab.")
+        self.fill_uploads()
+        if r["pid"] in self.up_tree.get_children():
+            self.up_tree.selection_set(r["pid"])
+            self.up_tree.see(r["pid"])
+
+    def open_upload_person(self):
+        r = self.chosen_upload()
+        if not r:
+            return
+        folder = next((p for p in self.people if (folder_pid(p) or "").upper() == r["pid"].upper()), None)
+        if not folder:
+            messagebox.showinfo(APP, f"There is no person folder for {r['name']} ({r['pid']}) in Family Research Logs.")
+            return
+        self.find_var.set("")
+        self.nb.select(0)
+        self.pick_person(folder)
+        if folder in self.shown:
+            i = self.shown.index(folder)
+            self.people_lb.selection_clear(0, "end")
+            self.people_lb.selection_set(i)
+            self.people_lb.see(i)
 
     # ----- folder and people -----
 
@@ -655,6 +907,7 @@ class App(tk.Tk):
             return
         self.people = find_people(self.gen)
         self.fill_people()
+        self.fill_uploads()
         if self.folder:
             self.pick_person(self.folder)
 
@@ -901,6 +1154,7 @@ class App(tk.Tk):
                     self.status_var.set(val)
                     self.fill_files()
                     self.set_buttons()
+                    self.fill_uploads()
         except queue.Empty:
             pass
         self.after(100, self._pump)

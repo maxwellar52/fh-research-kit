@@ -1,5 +1,5 @@
 {
   "name": "upload-story-memory",
   "description": "Upload a new story PDF to FamilySearch Memories and tag everyone with a PID in its People list. Use for \"upload the story\", \"add the story to FamilySearch\", \"post the story as a memory\".",
-  "version": "1.0.4"
+  "version": "1.0.5"
 }

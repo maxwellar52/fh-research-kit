@@ -1,5 +1,5 @@
 {
   "name": "fh-family-evaluation",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Check a FamilySearch couple and all their children for wrong children, duplicates, grandchildren or mixed families, using sources, census and the GRO index, and build a Family Evaluation. Use for \"evaluate this family\"."
 }

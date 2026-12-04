@@ -112,7 +112,13 @@ This writes the .docx and .pdf (add `--md` only if the user asks for a Markdown 
 python3 ../../../_tools/tracker.py ../../../_AAResearch_Tracker.xlsx "json_data/evaldata_<Father Full Name>.json"
 ```
 
-It updates only the columns named in `tracker_entry`, so the father's log columns are kept.
+It updates only the columns named in `tracker_entry`, so the father's log columns are kept. Then record that the new evaluation is not uploaded yet (or that an uploaded one is now out of date):
+
+```
+python3 ../../../_tools/upload_status.py <father PID> evaluation rebuilt
+```
+
+Never put the upload columns in `tracker_entry`.
 
 ### 8. Finish
 
