@@ -18,12 +18,24 @@ If either is missing, stop and tell the user in two lines what is missing.
 
 ## Inputs
 
-- The father's (or mother's) FamilySearch PID. The user may paste a tree link or the person card.
+- The FamilySearch PID of the head of the family (see step 1). The user may paste a tree link or the person card.
 - What the user suspects, if they say (for example "one or two families mixed").
 
 ## Steps
 
-### 1. Read the family
+### 1. Check who heads the family (always first)
+
+An evaluation is run only on the **head of a family**, and covers that family's couple and all their children. Open the person's page and look at their Family Members section before anything else:
+
+- **The husband or father heads the family.** If the user gave the wife's or mother's PID and a husband is listed with her and the children, tell the user in one line that the evaluation goes on him (name and PID) and run it on him.
+- **The mother heads the family only when no father is listed** with her children. Then run it on her, for her and her children. If she has children with a husband and other children with no father listed, the husband heads his family; her children with no father form her own family, evaluated on her. Ask the user which family they mean if that isn't clear.
+- **A child is never evaluated on their own.** Their place is checked inside their parents' evaluation. A child can be evaluated only as the head of their own family: a son with a wife and children, or a daughter with children and no husband listed, as above.
+- **Stop if the person heads no family**: no children listed (a couple with no children, or a single person). Tell the user in one or two lines why, and who the head of the family they belong to is, with the PID, so they can evaluate that family instead.
+- If a man has children with more than one wife, each wife and her children is a separate family. Ask the user which one, unless they said.
+
+In the steps below, "the father" means the head of the family. When the mother is the head, use her name, PID and folder wherever the father's are named, and leave out the second spouse: the header line is "<Mother> <years> (<PID>) and her children   •   evaluated <date>", the footer "<Mother> • <PID> • Family Evaluation <date>" and the file name "Family Evaluation_<Mother Full Name> and her children".
+
+### 2. Read the family
 
 Open `https://www.familysearch.org/en/tree/person/details/<PID>` and read it with `get_page_text`. Record:
 
@@ -32,7 +44,7 @@ Open `https://www.familysearch.org/en/tree/person/details/<PID>` and read it wit
 - the couple's parents, and any second set of parents shown on a child;
 - "Foster", "Guardianship" or "Preferred" labels, which show non-biological links already set.
 
-### 2. Read every attached source
+### 3. Read every attached source
 
 Do this for the father, the mother and **every** child. The source panel's details are not in `<main>`, and calling FamilySearch's API with a session token is blocked. So click each source and read the panel from the page. Once per session, run the whole of `Genealogy/_tools/fs_sources_helper.js` in `javascript_tool` on any familysearch.org page. It saves the helper in the site's localStorage, where it stays across pages.
 
@@ -44,7 +56,7 @@ Then, for each person, run one `browser_batch`:
 
 You can do two or three people per batch. The helper reads the first 22 sources. Check that its `SOURCES(n)` count matches the page (it says `n of N on the page` if not); untagged RecordSeek sources are marked `[RecordSeek]` and identified by their "Web Page (Link to the Record)" link. For a person with more (often the father), run it, then for the rest click the remaining source buttons in a page script that writes into `<main>` the same way. Keep each script under 40 seconds, or it times out. `javascript_tool` output is cut off at about 1,000 characters, so always write long text into `<main>` and read it back with `get_page_text`.
 
-### 3. Test each child
+### 4. Test each child
 
 For every child, ask these questions:
 
@@ -58,7 +70,7 @@ For every child, ask these questions:
 
 Give each child one verdict: **Proven child**, **Probable child**, **Possible child**, **Duplicate of #n**, **Grandchild**, **Belongs to another family**, or **Unsourced**.
 
-### 4. Count the children (very important)
+### 5. Count the children (very important)
 
 The 1911 census of England and Wales asks a married woman how many children were born alive, how many were still living and how many had died. The index does not show this, so ask the user to read it from the image: "What does the 1911 census say for children born alive, living and died?" Then check the tree against it:
 
@@ -68,7 +80,7 @@ The 1911 census of England and Wales asks a married woman how many children were
 
 For the United States, the 1900 and 1910 censuses ask the same question ("mother of how many children / number living").
 
-### 5. Check the GRO index (England and Wales)
+### 6. Check the GRO index (England and Wales)
 
 For any child without a birth or death record, search the GRO online index at https://www.gro.gov.uk/gro/content/certificates/indexes_search.asp. The user must already be signed in. Never enter a password.
 
@@ -78,7 +90,7 @@ For any child without a birth or death record, search the GRO online index at ht
 - Form quirks: changing the year, the range or Birth/Death reloads the page and may clear text boxes. Set those dropdowns first, then type the surname and forename, then pick the sex, then click Search. Read the results with `javascript_tool` over `tr` rows: the name row plus the next row (the GRO reference).
 - Write each reference as "1872 Dec qtr, Stoke upon Trent 6B/255". GRO entries have no permanent link, so record the search page URL.
 
-### 6. Write the data file
+### 7. Write the data file
 
 Save `json_data/evaldata_<Father Full Name>.json` in the father's folder: `Family Research Logs/<Surname> Family/<Full Name> <PID>/`. Create the folder if needed, reusing the surname folder. Use the fields listed at the top of `_tools/evaluate.py`:
 
@@ -95,7 +107,7 @@ Save `json_data/evaldata_<Father Full Name>.json` in the father's folder: `Famil
 
 Every URL must be a full https link; `evaluate.py` makes them clickable.
 
-### 7. Build
+### 8. Build
 
 1. If an earlier evaluation of this family is in the folder, first move its .docx and .pdf (and any .md) into the folder's `Superseded/` with the date added, for example "Family Evaluation_<Father> and <Mother>, m. <year> (2026-11-26).docx". The build overwrites files of the same name.
 2. From the father's folder, run (the command is complete, so don't open the script):
@@ -120,7 +132,7 @@ python3 ../../../_tools/upload_status.py <father PID> evaluation rebuilt
 
 Never put the upload columns in `tracker_entry`.
 
-### 8. Finish
+### 9. Finish
 
 - Send the PDF with SendUserFile.
 - In chat, give a short outline: what is right, what is wrong (each problem with its PID), the 1911 count result and the top tree actions.

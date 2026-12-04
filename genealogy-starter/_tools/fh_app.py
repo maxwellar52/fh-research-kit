@@ -432,9 +432,13 @@ def eval_name(folder, E):
     old = old_files(folder, "Family Evaluation_", (".docx",))
     if old:
         return old[0].stem
-    m = re.match(r"\s*(.+?)\s+(?:abt\s+)?\d{4}.*?\band\s+(.+?)\s+(?:abt\s+)?\d{4}.*?\bm\.\s*(?:abt\s+)?(\d{4})",
+    m = re.match(r"\s*(.+?)\s+(?:abt\s+)?\d{4}.*?\band\s+(.+?)\s+(?:abt\s+)?\d{4}.*?\bm\..*?(\d{4})",
                  E.get("header_line", ""))
-    return f"Family Evaluation_{m[1]} and {m[2]}, m. {m[3]}" if m else "Family Evaluation_"
+    if m:
+        return f"Family Evaluation_{m[1]} and {m[2]}, m. {m[3]}"
+    # a mother who heads the family on her own: "<Mother> <years> (<PID>) and her children"
+    m = re.match(r"\s*(.+?)\s+(?:abt\s+)?\d{4}.*?\band her children", E.get("header_line", ""))
+    return f"Family Evaluation_{m[1]} and her children" if m else "Family Evaluation_"
 
 
 # ---------- the window ----------
@@ -808,11 +812,14 @@ class App(tk.Tk):
         shown = 0
         for r in rows:
             st = {s for s, _ in r["states"].values()}
-            if show == 1 and not st & {"needs", "old"}:
+            # the row colour and the Show filter follow the log and story only; a Family Evaluation
+            # still waiting to be uploaded shows in its own column and the counts, not in the colour
+            cst = {r["states"][k][0] for k in ("log", "story")} - {"none"} or st
+            if show == 1 and not cst & {"needs", "old"}:
                 continue
-            if show == 2 and "check" not in st:
+            if show == 2 and "check" not in cst:
                 continue
-            if show == 3 and (st - {"done", "none"} or "done" not in st):
+            if show == 3 and (cst - {"done", "none"} or "done" not in cst):
                 continue
             if pids and r["pid"].upper() not in pids:
                 continue
@@ -820,7 +827,7 @@ class App(tk.Tk):
                 continue
             for k, (s, _) in r["states"].items():
                 totals[k][s] += 1
-            tag = "needs" if st & {"needs", "old"} else "check" if "check" in st else "done" if "done" in st else ""
+            tag = "needs" if cst & {"needs", "old"} else "check" if "check" in cst else "done" if "done" in cst else ""
             self.up_tree.insert("", "end", iid=r["pid"], tags=(tag,),
                                 values=(r["name"], r["pid"], r["family"], r["states"]["log"][1],
                                         r["states"]["story"][1], r["states"]["evaluation"][1], r["logdate"]))
@@ -949,7 +956,7 @@ class App(tk.Tk):
         who = self.folder.name                 # "<Full Name> <PID>"
         request = {"rerun": f"rerun {who}",
                    "story": f"write the story for {who}",
-                   "evaluate": f"evaluate this family: {who} and their spouse and children",
+                   "evaluate": f"evaluate this family: {who} as head of the family, with their spouse and children",
                    "upload": f"upload the log for {who} to FamilySearch Memories",
                    "upload_story": f"upload the story for {who} to FamilySearch Memories"}[what]
         self.send_request(request)
