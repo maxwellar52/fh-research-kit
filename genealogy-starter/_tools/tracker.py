@@ -1,14 +1,21 @@
 """tracker.py — add or update a row in Research_Tracker.xlsx from a JSON file's tracker_entry.
 Usage: python3 tracker.py Research_Tracker.xlsx data.json
 
-Works with data_<Name>.json (research logs) and evaldata_<Father>.json (Family Evaluations).
+Works with data_<Name>.json (research logs) and evaldata_<Head of family>.json (Family Evaluations).
 The row is found by PID (column B). On an existing row only the columns named in
-tracker_entry are changed, so a log re-run keeps the Family Evaluation columns and an
-evaluation keeps the log columns. A column named in tracker_entry that the sheet lacks
-is added at the right, styled like the last header."""
+tracker_entry are changed, so a log re-run keeps the story and upload columns, and an
+evaluation (whose tracker_entry names only the PID, plus the basic columns for a new row)
+changes nothing on an existing row. A column named in tracker_entry that the sheet lacks
+is added at the right, styled like the last header.
+
+"Story date" is the date the current story was made ("3 Dec 2026"), empty if there is none.
+Older data files may still name the retired columns "Story (Y/N)", "Family Evaluation" and
+"Evaluation date": those are ignored, so they never come back into the tracker."""
 import sys, json, openpyxl, copy
 wb = openpyxl.load_workbook(sys.argv[1]); ws = wb['Tracker']
 e = json.load(open(sys.argv[2], encoding='utf-8'))['tracker_entry']
+for old in ('Story (Y/N)', 'Family Evaluation', 'Evaluation date'):   # retired columns
+    e.pop(old, None)
 head = [c.value for c in ws[1]]
 for h in e:
     if h not in head:

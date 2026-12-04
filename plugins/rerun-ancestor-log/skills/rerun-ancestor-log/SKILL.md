@@ -45,7 +45,7 @@ Load `<person folder>/json_data/data_<Full Name>.json` directly from the Genealo
 - Add a row at the top of `searches`: "FamilySearch — Target Details and Sources (Nth re-run)" with the source count and findings.
 - Update `summary`, `header_line` and the log `footer`, and the Research Date in `identification`. Log footers count re-runs as "(re-run N)", e.g. "Research Log 18 Nov 2026 (re-run 2)"; story footers use "(rev. N)" (see Story below).
 - If no actions remain, set `tree_actions` to one entry, "No tree actions outstanding", which links the person's profile and names the records that would advance the research.
-- `tracker_entry`: update Status and Superseded copy; keep Story (Y/N).
+- `tracker_entry`: update Status and Superseded copy. Keep "Story date" as it is, unless the story is rebuilt: then set it to today's date (for example "3 Dec 2026").
 - People list: if a story exists, update `People in <Full Name> <birth year> story.xlsx` whenever the tree now has a PID for someone listed as "not in tree" (or a PID changed): fill in the PID and the clickable FamilySearch link, and supersede the old file. Check this even when the story text itself doesn't change.
 - Story: change only what the new evidence changes (keep the facts and the citation markers as fh-write-story describes). New context lookups must be cited as `C<n>` context sources. Update `written`, `header_line` and `footer` ("rev. N", e.g. "18 Nov 2026 (rev. 8)"; never "revised N times") and the open questions.
 

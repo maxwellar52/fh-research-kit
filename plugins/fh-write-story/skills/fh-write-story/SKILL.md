@@ -11,9 +11,9 @@ Run this only after the research log is built and the user has answered the Yes/
 
 ## If the user says no
 
-- Set "Story (Y/N)" to N in _AAResearch_Tracker.xlsx.
+- Leave "Story date" empty in _AAResearch_Tracker.xlsx.
 - Add "Story declined <date>" to the `notes` in the data JSON, then rebuild the log with refill.py and topdf.py (commands in fh-build-log) so the note shows. A log built minutes ago in this session needs no Superseded copy.
-- If no answer is given (for example in an unattended run), enter "N – awaiting answer" in the tracker, do not add the declined note, and say it is waiting.
+- If no answer is given (for example in an unattended run), enter "Awaiting answer" in the tracker's "Story date", do not add the declined note, and say it is waiting.
 
 ## If the user says yes
 
@@ -44,5 +44,5 @@ Run this only after the research log is built and the user has answered the Yes/
   - `python3 topdf.py "../<person folder>/<story>.docx"`
 - File name: Story_<Full Name>, <birth year>–<death year>. The .docx and .pdf stay in the person folder. Don't make a Markdown (.md) copy unless the user asks (add `--md` to the story.py command, then move the .md to Claude outputs/).
 - Move any replaced story into Superseded/ with the date in its name, as the fh-build-log skill describes.
-- Set "Story (Y/N)" to Y in the tracker, then run from Genealogy/_tools `python3 upload_status.py <PID> story rebuilt` (sets "Story uploaded" to "No", or "Out of date" if an older story is a Memory).
+- Set "Story date" in the tracker to today's date (for example "3 Dec 2026"), also when a story is rewritten, then run from Genealogy/_tools `python3 upload_status.py <PID> story rebuilt` (sets "Story uploaded" to "No", or "Out of date" if an older story is a Memory).
 - Also save "People in <Full Name> <birth year> story.xlsx" in the same folder, e.g. "People in Mary Ann Smith (Jones) 1859 story.xlsx". Make it with openpyxl: one sheet, header row "Name", "Relationship to <Full Name>", "PID", "FamilySearch URL", then one row per person named in the story, the ancestor first. PID is "not in tree" when there is none. Make each URL (https://www.familysearch.org/tree/person/details/<PID>) a clickable hyperlink. Leave out <Researcher Name>.

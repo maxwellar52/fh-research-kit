@@ -117,7 +117,7 @@ If anything is missing, stop before doing any work. Do not run part of the skill
      - `identification`: [field, details] · `vital_events`: [event, date, location and evidence] · `spouses`: [name, marriage date and place / notes] · `children`: [name, identification and notes]
      - `sources`: [#, full citation, URL, Attached in FS? (Y/N/D), date accessed, findings / notes]
      - `notes`: [heading, [paragraph, …]] · `searches`: [site / collection, search terms ("—" if none), result] · `tree_actions`: [title, [step, …]]
-     - `tracker_entry`: {"Name", "PID", "FamilySearch URL", "Birth", "Death", "In my line?", "Log file", "Folder", "Status", "Log date", "Superseded copy", "Story (Y/N)"}
+     - `tracker_entry`: {"Name", "PID", "FamilySearch URL", "Birth", "Death", "In my line?", "Log file", "Folder", "Status", "Log date", "Superseded copy", "Story date"} ("Story date" is empty until a story is made)
    - Every URL must be a full https link. Put a space, not punctuation, straight after a URL where you can.
 
 ## Next: build the log

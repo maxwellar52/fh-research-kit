@@ -103,7 +103,7 @@ Save `json_data/evaldata_<Father Full Name>.json` in the father's folder: `Famil
 - `searches`: every search, including ones that found nothing
 - `tree_intro`, `tree_actions`: step-by-step FamilySearch fixes. Give each a reason the user can paste, and cite tree profiles as "FamilySearch Family Tree, Name (PID), URL"
 - `unresolved`: the open questions
-- `tracker_entry`: the father's tracker row. If the tracker already has a row with his PID, give only `PID`, `Family Evaluation` (the .docx file name) and `Evaluation date` (for example "2 Dec 2026", or "2 Dec 2026 (re-run 1)"). If he has no row, also give `Name`, `FamilySearch URL`, `Birth`, `Death`, `In my line?`, `Folder` ("Genealogy/Family Research Logs/..."), `Status` (a one-line result and what is still to do) and `Story (Y/N)` "N"; leave `Log file`, `Log date` and `Superseded copy` empty.
+- `tracker_entry`: the father's tracker row. The tracker has no column for the evaluation's file or date (the app finds the evaluation from its file in the folder), so if the tracker already has a row with this PID, give only `PID`. If there is no row, also give `Name`, `FamilySearch URL`, `Birth`, `Death`, `In my line?`, `Folder` ("Genealogy/Family Research Logs/...") and `Status` (a one-line result and what is still to do); leave `Log file`, `Log date`, `Superseded copy` and `Story date` empty.
 
 Every URL must be a full https link; `evaluate.py` makes them clickable.
 
@@ -118,7 +118,7 @@ python3 ../../../_tools/evaluate.py "json_data/evaldata_<Father Full Name>.json"
 
 This writes the .docx and .pdf (add `--md` only if the user asks for a Markdown copy). The PDF is made by Microsoft Word on a Mac, otherwise by LibreOffice. If it reports "PDF NOT MADE", run `python3 ../../../_tools/topdf.py "<file>.docx"`, and if that fails too, tell the user to open the .docx in Word and save it as PDF.
 
-3. Add the evaluation to the tracker (always, also on a re-run). From the father's folder, run:
+3. Make sure the head of the family has a tracker row (always, also on a re-run). From the father's folder, run:
 
 ```
 python3 ../../../_tools/tracker.py ../../../_AAResearch_Tracker.xlsx "json_data/evaldata_<Father Full Name>.json"

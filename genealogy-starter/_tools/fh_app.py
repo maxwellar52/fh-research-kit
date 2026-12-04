@@ -406,7 +406,8 @@ def job_write_story(gen, folder, data_path, out):
     if not run_script(tools, "story.py", log_docx, data_path, base, out=out):
         raise Stop("The story was not built (see the messages above).")
     pdf_ok = make_pdf(tools, base.with_name(base.name + ".docx"), out)
-    update_tracker(gen, tools, D, out, **{"Story (Y/N)": "Y"})
+    d = datetime.date.today()
+    update_tracker(gen, tools, D, out, **{"Story date": f"{d.day} {d.strftime('%b %Y')}"})
     mark_upload(gen, D.get("pid") or folder_pid(folder), "story", "rebuilt", out)
     out.write(f"\n✓ Story built: {base.name}" + ("" if pdf_ok else "  (no PDF)") + "\n"
               "The People in this story list is made by Claude, not by this app.\n")
@@ -700,7 +701,10 @@ class App(tk.Tk):
         self.up_tree.tag_configure("check", background="#FFF4D6", foreground="black")
         self.up_tree.tag_configure("done", background="#E6F2DA", foreground="black")
         self.up_tree.bind("<Double-1>", lambda e: self.open_upload_person())
-        self.up_tree.bind("<<TreeviewSelect>>", lambda e: self.set_up_buttons())
+        # the row colours paint over the Mac's selection highlight, so the chosen row gets its own colour
+        self.up_tree.tag_configure("chosen", background="#2F6FD6", foreground="white")
+        self.up_tag = {}
+        self.up_tree.bind("<<TreeviewSelect>>", lambda e: (self.show_chosen_row(), self.set_up_buttons()))
 
         marks = ttk.Frame(tab)
         marks.pack(fill="x", pady=(6, 0))
@@ -757,6 +761,12 @@ class App(tk.Tk):
             return "needs", "✗ Not uploaded"
         return "check", "? Not known"
 
+    def _evaluation_file(self, pid):
+        """The newest Family Evaluation .docx or .pdf in this person's folder, or None."""
+        folder = next((p for p in self.people if (folder_pid(p) or "").upper() == str(pid).upper()), None)
+        files = old_files(folder, "Family Evaluation_") if folder else []
+        return max(files, key=lambda p: p.stat().st_mtime) if files else None
+
     def load_uploads(self):
         """One row per person in the tracker, plus person folders the tracker doesn't have yet."""
         rows = []
@@ -776,12 +786,14 @@ class App(tk.Tk):
                     seen.add(str(pid).upper())
                     folder = str(col(r, "Folder") or "")
                     family = next((part for part in folder.replace("\\", "/").split("/") if part.endswith(" Family")), "")
-                    has_story = str(col(r, "Story (Y/N)") or "").startswith("Y")
+                    story = str(col(r, "Story date") or col(r, "Story (Y/N)") or "").strip()
+                    has_story = story.startswith("Y") or self._parse_day(story) is not None   # a date, not "Awaiting answer"
                     made = self._parse_day(col(r, "Log date"))
+                    ev = self._evaluation_file(pid)   # the tracker keeps no evaluation file or date
+                    ev_made = datetime.date.fromtimestamp(ev.stat().st_mtime) if ev else None
                     states = {"log": self._up_state(col(r, "Log uploaded"), bool(col(r, "Log file")), made),
-                              "story": self._up_state(col(r, "Story uploaded"), has_story),
-                              "evaluation": self._up_state(col(r, "Evaluation uploaded"), bool(col(r, "Family Evaluation")),
-                                                           self._parse_day(col(r, "Evaluation date")))}
+                              "story": self._up_state(col(r, "Story uploaded"), has_story, self._parse_day(story)),
+                              "evaluation": self._up_state(col(r, "Evaluation uploaded"), bool(ev), ev_made)}
                     logdate = col(r, "Log date")
                     if made and (isinstance(logdate, (datetime.date, datetime.datetime))
                                  or re.match(r"\d{4}-\d{2}-\d{2}", str(logdate))):
@@ -829,6 +841,7 @@ class App(tk.Tk):
             for k, (s, _) in r["states"].items():
                 totals[k][s] += 1
             tag = "needs" if cst & {"needs", "old"} else "check" if "check" in cst else "done" if "done" in cst else ""
+            self.up_tag[r["pid"]] = tag
             self.up_tree.insert("", "end", iid=r["pid"], tags=(tag,),
                                 values=(r["name"], r["pid"], r["family"], r["states"]["log"][1],
                                         r["states"]["story"][1], r["states"]["evaluation"][1], r["logdate"]))
@@ -909,12 +922,22 @@ class App(tk.Tk):
             self.people_lb.see(i)
         return True
 
+    def show_chosen_row(self):
+        """Colour the chosen row blue; every other row keeps its red, yellow or green."""
+        sel = set(self.up_tree.selection())
+        for iid in self.up_tree.get_children():
+            want = ("chosen",) if iid in sel else (self.up_tag.get(iid, ""),)
+            if tuple(self.up_tree.item(iid, "tags")) != want:
+                self.up_tree.item(iid, tags=want)
+
     def select_upload(self, pid):
         """Choose the row with this PID on the Upload Status tab, if it is in the list as shown."""
         iid = next((i for i in self.up_tree.get_children() if i.upper() == pid.upper()), None)
         if iid:
             self.up_tree.selection_set(iid)
+            self.up_tree.focus(iid)
             self.up_tree.see(iid)
+            self.show_chosen_row()
         return bool(iid)
 
     def tab_changed(self):
