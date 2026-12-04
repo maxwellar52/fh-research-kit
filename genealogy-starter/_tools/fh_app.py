@@ -551,7 +551,7 @@ class App(tk.Tk):
         self.nb.add(builder, text="   Builder   ")
         self.up_tab = ttk.Frame(self.nb, padding=6)
         self.nb.add(self.up_tab, text="   Upload Status   ")
-        self.nb.bind("<<NotebookTabChanged>>", lambda e: self.nb.select() == str(self.up_tab) and self.fill_uploads())
+        self.nb.bind("<<NotebookTabChanged>>", lambda e: self.tab_changed())
         self._build_uploads(self.up_tab)
 
         panes = ttk.PanedWindow(builder, orient="horizontal")
@@ -801,6 +801,7 @@ class App(tk.Tk):
     def fill_uploads(self):
         if not hasattr(self, "up_tree"):
             return
+        keep = self.up_tree.selection()        # keep the chosen person through a refresh or new filter
         self.up_rows = self.load_uploads()
         show = self.up_show.current()
         pids, words = search_terms(self.up_find.get())
@@ -836,6 +837,8 @@ class App(tk.Tk):
                             f"{totals[k]['old']} out of date, {totals[k]['check']} not known")
         self.up_count.set(f"{shown} of {len(self.up_rows)} people.   " + "   ·   ".join(
             (say("log", "Logs"), say("story", "Stories"), say("evaluation", "Evaluations"))))
+        if keep:
+            self.select_upload(keep[0])
         self.set_up_buttons()
 
     def sort_uploads(self, key):
@@ -886,18 +889,49 @@ class App(tk.Tk):
         r = self.chosen_upload()
         if not r:
             return
-        folder = next((p for p in self.people if (folder_pid(p) or "").upper() == r["pid"].upper()), None)
-        if not folder:
+        if not self.show_builder_person(r["pid"]):
             messagebox.showinfo(APP, f"There is no person folder for {r['name']} ({r['pid']}) in Family Research Logs.")
             return
-        self.find_var.set("")
         self.nb.select(0)
+
+    def show_builder_person(self, pid):
+        """Choose the person with this PID in the Builder's people list. False if they have no folder."""
+        folder = next((p for p in self.people if (folder_pid(p) or "").upper() == pid.upper()), None)
+        if not folder:
+            return False
+        if folder not in self.shown:     # hidden by the Find box
+            self.find_var.set("")
         self.pick_person(folder)
         if folder in self.shown:
             i = self.shown.index(folder)
             self.people_lb.selection_clear(0, "end")
             self.people_lb.selection_set(i)
             self.people_lb.see(i)
+        return True
+
+    def select_upload(self, pid):
+        """Choose the row with this PID on the Upload Status tab, if it is in the list as shown."""
+        iid = next((i for i in self.up_tree.get_children() if i.upper() == pid.upper()), None)
+        if iid:
+            self.up_tree.selection_set(iid)
+            self.up_tree.see(iid)
+        return bool(iid)
+
+    def tab_changed(self):
+        """Keep the same person chosen when switching between the Builder and Upload Status tabs."""
+        if self.nb.select() == str(self.up_tab):
+            self.fill_uploads()
+            pid = self.folder and folder_pid(self.folder)
+            if pid and not self.select_upload(pid) and any(r["pid"].upper() == pid.upper() for r in self.up_rows):
+                self.up_show.current(0)          # hidden by Show or Find: show everyone, then choose them
+                self.up_find.set("")             # (this refills the list)
+                self.fill_uploads()
+                self.select_upload(pid)
+        else:
+            r = self.chosen_upload() if hasattr(self, "up_tree") else None
+            current = (folder_pid(self.folder) or "").upper() if self.folder else ""
+            if r and r["pid"].upper() != current:
+                self.show_builder_person(r["pid"])
 
     # ----- folder and people -----
 
