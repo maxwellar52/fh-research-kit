@@ -42,7 +42,7 @@ Then, for each person, run one `browser_batch`:
 2. `javascript_tool` with `await (new (Object.getPrototypeOf(async function(){}).constructor)(localStorage.__x))()`;
 3. `get_page_text`, which returns the vitals plus one compact line per source.
 
-You can do two or three people per batch. The helper reads the first 22 sources. For a person with more (often the father), run it, then for the rest click the remaining source buttons in a page script that writes into `<main>` the same way. Keep each script under 40 seconds, or it times out. `javascript_tool` output is cut off at about 1,000 characters, so always write long text into `<main>` and read it back with `get_page_text`.
+You can do two or three people per batch. The helper reads the first 22 sources. Check that its `SOURCES(n)` count matches the page (it says `n of N on the page` if not); untagged RecordSeek sources are marked `[RecordSeek]` and identified by their "Web Page (Link to the Record)" link. For a person with more (often the father), run it, then for the rest click the remaining source buttons in a page script that writes into `<main>` the same way. Keep each script under 40 seconds, or it times out. `javascript_tool` output is cut off at about 1,000 characters, so always write long text into `<main>` and read it back with `get_page_text`.
 
 ### 3. Test each child
 

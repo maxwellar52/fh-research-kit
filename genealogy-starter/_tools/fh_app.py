@@ -587,7 +587,8 @@ class App(tk.Tk):
         self.b_eval = BlueButton(btns, text="Rebuild Evaluation", command=self.do_eval)
         self.b_track = BlueButton(btns, text="Update Tracker", command=self.do_tracker)
         self.b_open = BlueButton(btns, text="Open Folder", command=lambda: self.folder and open_path(self.folder))
-        self.buttons = [self.b_log, self.b_story, self.b_eval, self.b_track, self.b_open]
+        self.b_fs = BlueButton(btns, text="Open in FS", command=self.open_in_fs)
+        self.buttons = [self.b_log, self.b_story, self.b_eval, self.b_track, self.b_open, self.b_fs]
         for b in self.buttons:
             b.pack(side="left", padx=(0, 6))
         ttk.Label(right, text="The Rebuild buttons remake the files from the data Claude saved; they do no new research.",
@@ -824,6 +825,13 @@ class App(tk.Tk):
         if sel and self.folder:
             open_path(self.folder / self.files_lb.get(sel[0]))
 
+    def open_in_fs(self):
+        """Open the chosen person's page on FamilySearch."""
+        pid = self.folder and folder_pid(self.folder)
+        if pid:
+            import webbrowser
+            webbrowser.open(f"https://www.familysearch.org/tree/person/details/{pid.upper()}")
+
     def set_buttons(self):
         dp = self.data_path() if self.folder else None
         has_story = False
@@ -833,7 +841,7 @@ class App(tk.Tk):
             except Exception:
                 pass
         states = {self.b_log: dp, self.b_story: has_story, self.b_eval: self.folder and self.eval_files,
-                  self.b_track: dp, self.b_open: self.folder,
+                  self.b_track: dp, self.b_open: self.folder, self.b_fs: self.folder and folder_pid(self.folder),
                   self.b_rerun: dp, self.b_write: dp, self.b_family: self.folder and folder_pid(self.folder)}
         for b, ok in states.items():
             b.state(["!disabled"] if ok and not self.busy else ["disabled"])

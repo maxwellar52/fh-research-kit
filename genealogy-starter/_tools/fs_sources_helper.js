@@ -22,7 +22,15 @@ const K=u=>{let m; u=String(u).replace(/[).,;]+$/,'');
  return null; };
 const main=document.querySelector('main').innerText;
 const vit=main.split('Sources (')[0].replace(/Quality Score[\s\S]*?Vitals\n/,'').replace(/Last Changed:[^\n]*\n[A-Z]\n[^\n]*\n/g,'').replace(/Detail View\n/g,'').replace(/\n•\n/g,' ').replace(/\n+/g,' | ');
-const btns=[...document.querySelectorAll('button')].filter(b=>/^\d{4}\s*•/.test(b.innerText.trim()));
+// Source buttons: every button in the "Sources (N)" section. RecordSeek sources show no "YYYY •" line
+// until they are tagged (only a year, or no date at all), so they can't be picked by a date pattern.
+// A [RecordSeek] source's record ID comes from its "Web Page (Link to the Record)" link.
+const sh=[...document.querySelectorAll('main *')].filter(e=>e.children.length<=2&&/^Sources \(\d+\)$/.test((e.innerText||'').trim())).pop();
+const N=sh?+sh.innerText.match(/\d+/)[0]:0;
+const isSrc=b=>{const x=b.innerText.trim(); return x.length>6&&!/^(ADD SOURCE|REVIEW HINTS?|DISMISS|VIEW ALL|SEE ALL|SHOW ALL|SHOW MORE|SHOW LESS|VIEW TREE|VIEW RELATIONSHIP|FOLLOW|EDIT|VIEW|DETACH|SORT|FILTER)\b/i.test(x);};
+let btns=[], c=sh; for(let i=0;i<8&&c;i++){ c=c.parentElement; const bs=[...c.querySelectorAll('button')].filter(isSrc); if(bs.length>=N&&bs.length){btns=bs;break;} }
+if(!btns.length) btns=[...document.querySelectorAll('button')].filter(b=>/^\d{4}\s*•/.test(b.innerText.trim()));
+const tagsOf=b=>{const m=b.innerText.match(/(\d+)\s+Tags?/); return m?+m[1]:0;};
 const drop=/^(Book Number|Line Number|Page Number|Piece\/Folio|Registration Number|Household Identifier|Event Type|Event Place \(Original\)|Folio Number.*|Sub-District.*|Enumeration District|District Number|Record Type|Document Type|Source Page Type|Schedule Type|Series Name|Source Details|Affiliate Film Number|Entry Number)$/;
 const out=[];
 for(const b of btns.slice(0,22)){ b.click(); await new Promise(r=>setTimeout(r,1300));
@@ -33,8 +41,8 @@ for(const b of btns.slice(0,22)){ b.click(); await new Promise(r=>setTimeout(r,1
  let t=raw.replace(/Citation Details[\s\S]*/,'').replace(/Source Date\n[\s\S]*?(Reason This Source Is Attached:)/,'$1').replace(/https?:\S+/g,'').replace(/[?&=]/g,' ');
  const L=t.split('\n').map(x=>x.trim()).filter(x=>x&&!/^(Source Information|VIEW|EDIT|REVIEW ATTACHMENTS|DETACH|Tags|\+ ADD TAG|\+ ADD|DISMISS|VIEW IMAGE|VIEW ORIGINAL DOCUMENT|Check Image Availability|Image Unavailable|No Image Available|No reason provided\.|Reason This Source Is Attached:|Birth|Sex|Name|Death|Burial|Marriage|Christening|Relationships|Residence|Male|Female|UNFINISHED ATTACHMENTS|This source has not been attached to all people found in the record\.)$/.test(x)&&!/person details$|^View on/.test(x));
  const o=[];for(let i=0;i<L.length;i++){if(drop.test(L[i])){i++;continue;}o.push(L[i]);}
- out.push(o.join('|').replace(/Birth Year \(Estimated\)/g,'BYE').replace(/Relationship to Head of Household/g,'Rel').replace(/Event Place/g,'Pl').replace(/Event Date/g,'Dt')+'|IDS:'+(ids.join(',')||'none'));
+ out.push((/Attached by RecordSeek/.test(raw)?'[RecordSeek] ':'')+'TAGS:'+tagsOf(b)+'|'+o.join('|').replace(/Birth Year \(Estimated\)/g,'BYE').replace(/Relationship to Head of Household/g,'Rel').replace(/Event Place/g,'Pl').replace(/Event Date/g,'Dt')+'|IDS:'+(ids.join(',')||'none'));
 }
 const m=document.querySelector('main'); const pre=document.createElement('pre');
-pre.textContent='VITALS: '+vit+'\nSOURCES('+btns.length+'):\n'+out.map((s,i)=>i+') '+s).join('\n');
+pre.textContent='VITALS: '+vit+'\nSOURCES('+btns.length+(N&&N!==btns.length?' of '+N+' on the page':'')+'):\n'+out.map((s,i)=>i+') '+s).join('\n');
 m.innerHTML=''; m.appendChild(pre); return 'ok '+btns.length;`; 'saved'
