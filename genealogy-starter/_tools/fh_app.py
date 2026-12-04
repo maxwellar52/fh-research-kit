@@ -953,6 +953,11 @@ class App(tk.Tk):
         or upload the log or story to FamilySearch Memories."""
         if not self.folder:
             return
+        if what == "evaluate" and not messagebox.askyesno(
+                APP, "Evaluations are run on the head of the family: the husband, or the mother when no "
+                     "father is listed with her children. A child is evaluated only as the head of their "
+                     f"own family.\n\nClaude will check this first. Continue with {self.folder.name}?"):
+            return
         who = self.folder.name                 # "<Full Name> <PID>"
         request = {"rerun": f"rerun {who}",
                    "story": f"write the story for {who}",
