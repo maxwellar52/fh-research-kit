@@ -47,7 +47,6 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
 
 ## Finish
 
-Tell the user the log is built and the tracker is updated. Then ask two questions, one after the other, and wait for each answer:
+Tell the user the log is built and the tracker is updated (the log is recorded on the person's row). Don't offer to upload the log to FamilySearch Memories, and don't write "Log not uploaded" in the tracker Status: the user uploads logs from the app. Use the upload-log-memory skill only if the user asks for it. Then ask, and wait for the answer:
 
-1. "Upload the research log for <Full Name> to FamilySearch Memories now? (Yes / No)". If yes, use the upload-log-memory skill. If no, note "Log not uploaded" in the tracker Status. For a person marked LIVING, ask it too; upload-log-memory then asks whether the Memory is Public or Private.
-2. "Write the Ancestor Story for <Full Name> now? (Yes / No)". If the user says no, use the fh-write-story skill's No steps.
+"Write the Ancestor Story for <Full Name> now? (Yes / No)". If the user says no, use the fh-write-story skill's No steps.
