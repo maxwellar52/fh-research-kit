@@ -488,7 +488,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP)
-        self.geometry("1200x720")
+        self.geometry("1340x720")
         self.minsize(860, 540)
         self.q = queue.Queue()
         self.busy = False
@@ -708,6 +708,8 @@ class App(tk.Tk):
             self.b_mark[kind] = b
         self.b_mark_open = BlueButton(marks, text="Open in Builder", command=self.open_upload_person)
         self.b_mark_open.pack(side="left", padx=(0, 6))
+        self.b_mark_fs = BlueButton(marks, text="Open in FS", command=self.open_upload_fs)
+        self.b_mark_fs.pack(side="left", padx=(0, 6))
         self.up_count = tk.StringVar()
         ttk.Label(tab, textvariable=self.up_count, foreground="gray").pack(anchor="w", pady=(6, 0))
         ttk.Label(tab, text="✓ uploaded (date)   ✗ not uploaded   ⚠ out of date: a newer version was made after "
@@ -845,6 +847,8 @@ class App(tk.Tk):
             b.state(["!disabled"] if ok and not self.busy else ["disabled"])
         if hasattr(self, "b_mark_open"):
             self.b_mark_open.state(["!disabled"] if r else ["disabled"])
+        if hasattr(self, "b_mark_fs"):
+            self.b_mark_fs.state(["!disabled"] if r else ["disabled"])
 
     def mark_chosen(self, kind, action):
         r = self.chosen_upload()
@@ -863,6 +867,13 @@ class App(tk.Tk):
         if r["pid"] in self.up_tree.get_children():
             self.up_tree.selection_set(r["pid"])
             self.up_tree.see(r["pid"])
+
+    def open_upload_fs(self):
+        """Open the chosen Upload Status person's page on FamilySearch."""
+        r = self.chosen_upload()
+        if r and r.get("pid"):
+            import webbrowser
+            webbrowser.open(f"https://www.familysearch.org/tree/person/details/{r['pid'].upper()}")
 
     def open_upload_person(self):
         r = self.chosen_upload()
