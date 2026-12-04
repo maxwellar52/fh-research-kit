@@ -53,7 +53,7 @@
   "Birth": "1850", "Death": "1910", "In my line?": "Direct ancestor",
   "Log file": "Log_John Smith, 1850–1910.docx",
   "Folder": "Genealogy/Smith Family/John Smith ABCD-123",
-  "Status": "Example entry", "Log date": "2027-01-01", "Story (Y/N)": "N"
+  "Status": "Example entry", "Log date": "2027-01-01", "Story date": ""
  },
  "story": {
   "header_line": "John Smith 1850–1910   •   ABCD-123   •   1 Jan 2027",
