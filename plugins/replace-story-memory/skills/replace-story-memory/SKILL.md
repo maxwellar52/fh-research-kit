@@ -36,7 +36,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 2. Find the old story Memory. It is titled "Story_…", "Ancestor_Story_…" or "Life of …" for this person. If there is none, stop and use upload-story-memory. If there is more than one, list them and ask the user which to replace.
 3. Open it and note its title, date range, description and its Tagged People (name and PID of each).
 4. Build the tag list for the new Memory: every PID tagged on the old Memory, plus every PID from the People list that is not already there. If someone tagged on the old Memory is not in the People list, keep them, and mention them in the report.
-5. Check each PID that is new since the old Memory: the person page must open. Tag living and deceased people alike (a living person the user added is private to the user, and the user wants them tagged). Don't tag anyone private to someone else, merged or not found.
+5. Check each PID that is new since the old Memory: the person page must open. Tag living and deceased people alike (a living person the user added is private to the user, and the user wants them tagged). Don't tag anyone private to someone else or not found. Check old-Memory tags too. If the page says "This person was deleted by merge", open the surviving person it names, use that PID instead, and replace the old PID (and its FamilySearch URL) in the People list .xlsx.
 
 ## 4. Upload the new PDF
 
@@ -52,7 +52,8 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 
 1. Open the Tagged tab and click Tag People. The person whose Memories tab you uploaded from is usually tagged already.
 2. For each PID in the tag list, type the PID in the search box, check that the name and dates match, and click the person.
-3. Re-read the Tagged People list and compare it with the tag list. Fix any missing or wrong tag before going on.
+3. If FamilySearch says "We were unable to save your changes" for one person, open that PID's page: if it says "deleted by merge", tag the surviving PID instead and update the People list as in step 3. Otherwise retry once, then report it as failed.
+4. Re-read the Tagged People list and compare it with the tag list. Fix any missing or wrong tag before going on.
 
 ## 6. Delete the old Memory
 
@@ -66,7 +67,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 Tell the user briefly:
 - the new Memory's title and where to find it (the person's Memories tab URL)
 - how many people were tagged, and anyone added since the old Memory
-- anyone skipped, and why (not in tree, private to someone else, merged, not found)
+- anyone skipped, and why (not in tree, private to someone else, not found), and any merged PID you replaced with its survivor
 - whether the old Memory was deleted or kept
 
 Don't change the log or the story. Record the upload in the tracker: run from Genealogy/_tools `python3 upload_status.py <PID> story uploaded` (today's date in "Story uploaded"); change nothing else in the tracker. Close the tabs you opened.

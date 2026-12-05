@@ -32,7 +32,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 
 1. Open https://www.familysearch.org/tree/person/memories/<target PID>.
 2. If a story for this person (titled "Story_…", "Life of …" or "Ancestor_Story_…") is already there, switch to the replace-story-memory skill and carry on from its step 3, without asking. Say in one line that you are replacing the old Memory. Exception: if that Memory already has the same title as the current PDF and the tracker's "Story uploaded" date is on or after its "Story date", the story on FamilySearch is already current: stop and say so.
-3. For each PID in the list, check that the person page opens. Tag living and deceased people alike: a living person the user added is private to the user, and the user wants them tagged. Note any PID that won't open (private to someone else, merged or not found), and don't tag it.
+3. For each PID in the list, check that the person page opens. Tag living and deceased people alike: a living person the user added is private to the user, and the user wants them tagged. Note any PID that won't open (private to someone else or not found), and don't tag it. If the page says "This person was deleted by merge", open the surviving person it names, use that PID instead, and replace the old PID (and its FamilySearch URL) in the People list .xlsx.
 
 ## 4. Upload the PDF
 
@@ -50,6 +50,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 3. For each PID in order, add a tag with the name from the list, then attach it to the person by searching by PID (or pasting the PID) under "Attach to Family Tree". Check that the name and dates shown match the list before confirming.
 4. Tag the target ancestor first, then everyone else in list order.
 5. If a tag attaches to the wrong person, remove that tag at once and try again with the PID.
+6. If FamilySearch says "We were unable to save your changes" for one person, open that PID's page: if it says "deleted by merge", tag the surviving PID instead and update the People list as in step 3. Otherwise retry once, then report it as failed.
 
 ## 6. Check and report
 
@@ -58,7 +59,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 3. Tell the user, briefly:
    - the Memory title and its URL
    - how many people were tagged, out of how many PIDs in the list
-   - anyone skipped, and why (not in tree, private to someone else, merged, not found, tagging failed)
+   - anyone skipped, and why (not in tree, private to someone else, not found, tagging failed), and any merged PID you replaced with its survivor
 4. Don't change the log or the story. Record the upload in the tracker: run from Genealogy/_tools `python3 upload_status.py <PID> story uploaded` (today's date in "Story uploaded"); change nothing else in the tracker.
 5. Close the tabs you opened.
 
