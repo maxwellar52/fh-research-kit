@@ -715,7 +715,7 @@ class App(tk.Tk):
 
         btns = self.btns = ttk.Frame(right)
         btns.pack(fill="x", pady=8)
-        self.b_log = BlueButton(btns, text="Rebuild Log", command=self.do_log)
+        self.b_log = BlueButton(btns, text="Rebuild Research", command=self.do_log)
         self.b_story = BlueButton(btns, text="Rebuild Story", command=self.do_story)
         self.b_eval = BlueButton(btns, text="Rebuild Evaluation", command=self.do_eval)
         self.b_track = BlueButton(btns, text="Update Tracker", command=self.do_tracker)
@@ -1520,7 +1520,7 @@ class App(tk.Tk):
     def do_log(self):
         if self.tracker_open() or not self.confirm_replace("Log_", "research log"):
             return
-        self.start("Rebuild Log", job_build_log, self.data_path())
+        self.start("Rebuild Research", job_build_log, self.data_path())
 
     def do_story(self):
         if self.tracker_open() or not self.confirm_replace("Story_", "story"):
