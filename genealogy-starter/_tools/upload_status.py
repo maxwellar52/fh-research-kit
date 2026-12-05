@@ -14,9 +14,14 @@ because the note is added only once.
 
 The columns are "Log uploaded", "Story uploaded" and "Evaluation uploaded" in _AAResearch_Tracker.xlsx
 (added at the right if missing). Values: a date such as "3 Dec 2026" (uploaded), "No",
-"Out of date (uploaded 3 Dec 2026)" (a newer version was made after the upload), "Not known",
-or empty (no such file). "rebuilt" turns an uploaded date into "Out of date (…)", keeps an
-"Out of date" as it is, and otherwise writes "No". The row is found by PID (column B).
+"Out of date (uploaded 3 Dec 2026)" (a newer version was made after the upload: Family Evaluations
+only), "Not known", or empty (no such file). The row is found by PID (column B).
+
+"rebuilt" on a log or story that is already uploaded keeps its upload date: once a log or story is in
+FamilySearch Memories it is final, and a later rebuild (a layout change, a re-run) never marks it
+out of date. An old "Out of date (uploaded <date>)" there goes back to "<date>". A log or story that
+was never uploaded becomes "No". For a Family Evaluation, "rebuilt" still turns an uploaded date into
+"Out of date (…)", keeps an "Out of date" as it is, and otherwise writes "No".
 tracker.py never writes these columns unless a tracker_entry names them, so keep them out of tracker_entry.
 """
 import copy
@@ -35,11 +40,23 @@ def today():
     return f"{d.day} {d.strftime('%b %Y')}"
 
 
-def new_value(current, action, date=None):
+FINAL_ONCE_UPLOADED = ("log", "story")   # never marked out of date once uploaded
+
+
+def new_value(current, action, date=None, kind=None):
     cur = str(current or "").strip()
     if action == "uploaded":
         return date or today()
     if action == "no":
+        return "No"
+    if action == "rebuilt" and kind in FINAL_ONCE_UPLOADED:
+        m = re.fullmatch(r"Out of date \(uploaded (\d{1,2} \w{3} \d{4})\)", cur)
+        if m:
+            return m.group(1)                  # an older "Out of date" goes back to its upload date
+        if re.fullmatch(r"\d{1,2} \w{3} \d{4}", cur) or cur == "Yes":
+            return cur                         # uploaded: keep it
+        if cur.startswith("Out of date"):
+            return "Yes"                       # "Out of date (uploaded earlier)"
         return "No"
     if action == "rebuilt":
         if cur.startswith("Out of date"):
@@ -70,7 +87,7 @@ def set_status(pid, kind, action, date=None, tracker=TRACKER):
     if row is None:
         raise SystemExit(f"No tracker row with PID {pid}. Run tracker.py for this person first.")
     old = ws.cell(row, ci).value
-    value = new_value(old, action, date)
+    value = new_value(old, action, date, kind.lower())
     c = ws.cell(row, ci, value)
     if row > 2:
         c._style = copy.copy(ws.cell(2, ci)._style)

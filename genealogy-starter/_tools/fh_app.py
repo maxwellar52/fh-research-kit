@@ -164,6 +164,33 @@ def open_claude():
     return webbrowser.open("https://claude.ai/new")
 
 
+def open_in_chrome(url):
+    """Open a web page in Google Chrome only (where Claude in Chrome works and your FamilySearch sign-in is),
+    never in another browser. Returns False if Chrome can't be found or started."""
+    try:
+        if sys.platform == "darwin":
+            return subprocess.run(["open", "-a", "Google Chrome", url], capture_output=True).returncode == 0
+        if os.name == "nt":
+            for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"),
+                         os.environ.get("LOCALAPPDATA")):
+                exe = Path(base or "") / "Google" / "Chrome" / "Application" / "chrome.exe"
+                if base and exe.is_file():
+                    subprocess.Popen([str(exe), url])
+                    return True
+            return False
+        exe = shutil.which("google-chrome") or shutil.which("google-chrome-stable") or shutil.which("chromium")
+        if exe:
+            subprocess.Popen([exe, url])
+            return True
+    except OSError:
+        pass
+    return False
+
+
+def fs_person_url(pid):
+    return f"https://www.familysearch.org/tree/person/details/{pid.upper()}"
+
+
 MAC_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_"   # + Accessibility / Automation
 
 
@@ -368,22 +395,47 @@ def make_pdf(tools, docx, out):
     return True
 
 
+@contextlib.contextmanager
+def build_space(folder):
+    """A hidden folder inside the person's folder to build new files in. The new files are moved
+    into the person's folder only once they are built, so a failed build leaves the current files
+    where they are. (Inside the person's folder, not the system's temp folder, so Word on a Mac
+    can open the file to make the PDF.) It is removed afterwards, whatever happens."""
+    space = Path(tempfile.mkdtemp(prefix=".building_", dir=folder))
+    try:
+        yield space
+    finally:
+        shutil.rmtree(space, ignore_errors=True)
+
+
+def put_in_place(folder, space, prefix, exts, say):
+    """After a successful build: move the older versions to Superseded, then the new files from
+    the build space into the person's folder. Returns the Superseded copies."""
+    moved = supersede(folder, old_files(folder, prefix, exts), say)
+    for f in visible(space.iterdir()):
+        if f.is_file():
+            shutil.move(str(f), str(folder / f.name))
+    return moved
+
+
 def job_build_log(gen, folder, data_path, out):
     tools = tools_dir(gen)
     D = json.loads(Path(data_path).read_text(encoding="utf-8"))
     if not D.get("file"):
         raise Stop("This data file has no \"file\" name for the log.")
     docx = folder / f"{D['file']}.docx"
-    moved = supersede(folder, old_files(folder, "Log_"), out.write)
-    out.write(f"Building {docx.name}…\n")
-    ok = run_script(tools, "refill.py", data_path, docx, out=out)
-    fallback = tools / "base" / "Ancestor_Research_Log_FALLBACK.docx"
-    if not ok and fallback.is_file():
-        out.write("The blank template failed; trying the fallback log base instead.\n")
-        ok = run_script(tools, "refill.py", fallback, data_path, docx, out=out)
-    if not ok:
-        raise Stop("The log was not built (see the messages above).")
-    pdf_ok = make_pdf(tools, docx, out)
+    with build_space(folder) as space:
+        new = space / docx.name
+        out.write(f"Building {docx.name}…\n")
+        ok = run_script(tools, "refill.py", data_path, new, out=out)
+        fallback = tools / "base" / "Ancestor_Research_Log_FALLBACK.docx"
+        if not ok and fallback.is_file():
+            out.write("The blank template failed; trying the fallback log base instead.\n")
+            ok = run_script(tools, "refill.py", fallback, data_path, new, out=out)
+        if not ok:
+            raise Stop("The log was not built (see the messages above). The current log is unchanged.")
+        pdf_ok = make_pdf(tools, new, out)
+        moved = put_in_place(folder, space, "Log_", (".docx", ".pdf"), out.write)
     old_docx = next((t for t in moved if t.suffix == ".docx"), None)
     update_tracker(gen, tools, D, out, Log_file=docx.name,
                    Superseded_copy=f"Superseded/{old_docx.name}" if old_docx else None)
@@ -400,12 +452,14 @@ def job_write_story(gen, folder, data_path, out):
     log_docx = folder / f"{D.get('file', '')}.docx"
     if not log_docx.is_file():
         raise Stop(f"The story uses the log for its style, and {log_docx.name} is not in the folder. Build the log first.")
-    supersede(folder, old_files(folder, "Story_"), out.write)
     base = folder / S["file"]
-    out.write(f"Writing {base.name}.docx…\n")
-    if not run_script(tools, "story.py", log_docx, data_path, base, out=out):
-        raise Stop("The story was not built (see the messages above).")
-    pdf_ok = make_pdf(tools, base.with_name(base.name + ".docx"), out)
+    with build_space(folder) as space:
+        new = space / base.name
+        out.write(f"Writing {base.name}.docx…\n")
+        if not run_script(tools, "story.py", log_docx, data_path, new, out=out):
+            raise Stop("The story was not built (see the messages above). The current story is unchanged.")
+        pdf_ok = make_pdf(tools, new.with_name(new.name + ".docx"), out)
+        put_in_place(folder, space, "Story_", (".docx", ".pdf"), out.write)
     d = datetime.date.today()
     update_tracker(gen, tools, D, out, **{"Story date": f"{d.day} {d.strftime('%b %Y')}"})
     mark_upload(gen, D.get("pid") or folder_pid(folder), "story", "rebuilt", out)
@@ -415,10 +469,11 @@ def job_write_story(gen, folder, data_path, out):
 
 def job_evaluate(gen, folder, eval_path, stem, out):
     tools = tools_dir(gen)
-    supersede(folder, old_files(folder, "Family Evaluation_", (".docx", ".pdf", ".md")), out.write)
-    out.write(f"Building {stem}.docx…\n")
-    if not run_script(tools, "evaluate.py", eval_path, folder / stem, "--pdf", out=out):
-        raise Stop("The evaluation was not built (see the messages above).")
+    with build_space(folder) as space:
+        out.write(f"Building {stem}.docx…\n")
+        if not run_script(tools, "evaluate.py", eval_path, space / stem, "--pdf", out=out):
+            raise Stop("The evaluation was not built (see the messages above). The current evaluation is unchanged.")
+        put_in_place(folder, space, "Family Evaluation_", (".docx", ".pdf", ".md"), out.write)
     mark_upload(gen, folder_pid(folder), "evaluation", "rebuilt", out)
     out.write(f"\n✓ Family Evaluation built: {stem}\n")
 
@@ -712,12 +767,12 @@ class App(tk.Tk):
                ("logdate", "Log Date", 140))
     # row colours: (tag, colour, name, meaning)
     ROW_COLOURS = (("done", "#C3E6A8", "Green", "Complete: log and story both uploaded"),
-                   ("needs", "#F6C9C4", "Red", "Nothing uploaded yet (not uploaded, out of date or not known —)"),
+                   ("needs", "#F6C9C4", "Red", "Nothing uploaded yet (not uploaded, or not known —)"),
                    ("log", "#B9D7F5", "Blue", "Only the log uploaded"),
                    ("story", "#FFE98A", "Yellow", "Only the story uploaded"))
     # white: no log or story, so the row colour has nothing to follow; the person has a Family Evaluation
     WHITE_ROW = ("", "white", "White", "Family Evaluations")
-    UP_SHOW = ("Everyone", "Needs uploading (not uploaded or out of date)", "Not known (check in FamilySearch)",
+    UP_SHOW = ("Everyone", "Needs uploading (not uploaded)", "Not known (check in FamilySearch)",
                "Everything uploaded")
 
     def _build_uploads(self, tab):
@@ -783,8 +838,8 @@ class App(tk.Tk):
         for i, (_, colour, _, meaning) in enumerate(self.ROW_COLOURS + (self.WHITE_ROW,)):
             self._swatch(key, colour).grid(row=i // 3, column=2 * (i % 3), padx=(0 if i % 3 == 0 else 24, 6), pady=2)
             ttk.Label(key, text=meaning).grid(row=i // 3, column=2 * (i % 3) + 1, sticky="w", pady=2)
-        ttk.Label(tab, text="✓ uploaded (date)   ✗ not uploaded   ⚠ out of date: a newer version was made after "
-                            "the upload   — no such file, or not known yet: check FamilySearch, then mark it",
+        ttk.Label(tab, text="✓ uploaded (date): final, never out of date   ✗ not uploaded   ⚠ out of date: a newer Family "
+                            "Evaluation was made after the upload   — no such file, or not known yet: check FamilySearch, then mark it",
                   foreground="gray").pack(anchor="w")
         self.up_rows, self.up_sort = [], ("name", False)
         self.set_up_buttons()
@@ -887,10 +942,16 @@ class App(tk.Tk):
         return None
 
     def _up_state(self, value, has_file, made=None):
-        """(state, text) for one upload cell. made is the date the current file was made, if known."""
+        """(state, text) for one upload cell. made is the date the current file was made, if known;
+        pass it only for a Family Evaluation. A log or story, once uploaded, is final: it is never
+        shown as out of date, however often it is rebuilt (see upload_status.py)."""
         v = str(value or "").strip()
         if not has_file:
             return "none", "—"
+        if made is None:                       # a log or story: an old "Out of date" counts as uploaded
+            m = re.fullmatch(r"Out of date \(uploaded (.+)\)", v)
+            if m:
+                v = m.group(1) if m.group(1) != "earlier" else "Yes"
         if v.startswith("Out of date"):
             return "old", "⚠ " + v
         up = self._parse_day(v) if re.fullmatch(r"\d{1,2} \w{3} \d{4}", v) else None
@@ -934,8 +995,8 @@ class App(tk.Tk):
                     made = self._parse_day(col(r, "Log date"))
                     ev = self._evaluation_file(pid)   # the tracker keeps no evaluation file or date
                     ev_made = datetime.date.fromtimestamp(ev.stat().st_mtime) if ev else None
-                    states = {"log": self._up_state(col(r, "Log uploaded"), bool(col(r, "Log file")), made),
-                              "story": self._up_state(col(r, "Story uploaded"), has_story, self._parse_day(story)),
+                    states = {"log": self._up_state(col(r, "Log uploaded"), bool(col(r, "Log file"))),
+                              "story": self._up_state(col(r, "Story uploaded"), has_story),
                               "evaluation": self._up_state(col(r, "Evaluation uploaded"), bool(ev), ev_made)}
                     if ev_made and states["evaluation"][0] in ("check", "needs"):   # made, not on FamilySearch
                         states["evaluation"] = (states["evaluation"][0],
@@ -1074,8 +1135,7 @@ class App(tk.Tk):
         """Open the chosen Upload Status person's page on FamilySearch."""
         r = self.chosen_upload()
         if r and r.get("pid"):
-            import webbrowser
-            webbrowser.open(f"https://www.familysearch.org/tree/person/details/{r['pid'].upper()}")
+            self.open_fs(r["pid"])
 
     def final_note_due(self, r):
         """True for a green row (log and story both uploaded) whose Final Note is not yet added.
@@ -1370,8 +1430,16 @@ class App(tk.Tk):
         """Open the chosen person's page on FamilySearch."""
         pid = self.folder and folder_pid(self.folder)
         if pid:
-            import webbrowser
-            webbrowser.open(f"https://www.familysearch.org/tree/person/details/{pid.upper()}")
+            self.open_fs(pid)
+
+    def open_fs(self, pid):
+        """Open a person's FamilySearch page, in Google Chrome only."""
+        url = fs_person_url(pid)
+        if open_in_chrome(url):
+            self.status_var.set(f"Opened {pid} in Chrome.")
+        else:
+            messagebox.showwarning(APP, "Google Chrome could not be found or opened, so the FamilySearch page was "
+                                        f"not opened.\n\nInstall or open Chrome, then try again. The page is:\n{url}")
 
     def set_buttons(self):
         dp = self.data_path() if self.folder else None
@@ -1460,6 +1528,8 @@ class App(tk.Tk):
         self.start("Rebuild Story", job_write_story, self.data_path())
 
     def do_eval(self):
+        if self.tracker_open():
+            return
         ep = self.eval_files[0]
         try:
             E = json.loads(ep.read_text(encoding="utf-8"))
