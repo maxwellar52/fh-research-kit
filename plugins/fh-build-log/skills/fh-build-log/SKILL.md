@@ -16,10 +16,10 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
 
 - Folder: Genealogy/Family Research Logs/<Surname> Family/<Full Name> <PID>/ (e.g. Genealogy/Family Research Logs/Smith Family/John Smith ABCD-123/). All family folders go in Family Research Logs, never at the top of Genealogy.
 - If the relationship check found no relationship, use Genealogy/Family Research Logs/XXNot in my line/<Full Name> <PID>/ instead.
-- Log file: Log_<Full Name>, <birth year>–<death year>. Example: Log_Mary Ann Smith (Jones), 1859–1925.
-- Women: maiden name with the married name in parentheses. More than one marriage: married names in order, e.g. (Street, Jones).
+- Log file: Log_<Full Name>, <birth year>–<death year>. Example: Log_Mary Ann Smith, 1859–1925.
+- Women: maiden (birth) name only. Never add a married name in parentheses, in any name, file name, heading, header, footer or Memory title.
 - Unknown birth year: "abt 1874". No death year: "–present" for a living person, "–unknown" when unknown, "–abt <year>" when estimated. Never use "?" in a file name.
-- Folder and JSON names leave out the married name in parentheses (e.g. Ellen Brown).
+- Folder and JSON names use the same name (e.g. Ellen Brown).
 
 ## Build
 
@@ -37,7 +37,7 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
 
 ## Superseded and the tracker
 
-- Before replacing a log, story or People list, move the old .docx, .pdf or .xlsx into the person's folder's Superseded/ subfolder and add the date to its name, e.g. "Log_Ellen Brown (Taylor), 1890–1987 (2026-11-16).docx". Use b, c, d for more versions on the same day.
+- Before replacing a log, story or People list, move the old .docx, .pdf or .xlsx into the person's folder's Superseded/ subfolder and add the date to its name, e.g. "Log_Ellen Brown, 1890–1987 (2026-11-16).docx". Use b, c, d for more versions on the same day.
 - Update _AAResearch_Tracker.xlsx for every new or replaced log. There is only one tracker, in the root. If one is found in a subfolder, move it to that folder's Superseded/ and report it.
 - Upload columns: after tracker.py, run from Genealogy/_tools `python3 upload_status.py <PID> log rebuilt`. It sets "Log uploaded" to "No", or to "Out of date (uploaded <date>)" if an older log is already a Memory. Never put "Log uploaded", "Story uploaded" or "Evaluation uploaded" in `tracker_entry`.
 - Columns: Folder (full path from Genealogy, e.g. Genealogy/Family Research Logs/Brown Family/Thomas Brown WXYZ-456); In my line? (Direct ancestor / Relative (relationship) / By marriage (relationship) / Not Related / Not checked (reason)); Story date (the date the current story was made, e.g. "3 Dec 2026"; empty if there is no story). The tracker has no Family Evaluation or Evaluation date columns: evaluations are found from their files, and only "Evaluation uploaded" is kept.

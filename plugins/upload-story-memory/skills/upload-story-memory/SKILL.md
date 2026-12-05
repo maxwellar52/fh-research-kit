@@ -7,15 +7,15 @@ description: "Upload a new story PDF to FamilySearch Memories and tag everyone w
 
 > **Setup:** `<Researcher Name>` means the `researcher_name` in `genealogy_config.json` in the root of your Genealogy folder. Never tag, name or list that person in stories or People lists.
 
-Use this when a person's story has never been uploaded to FamilySearch. If the story is already a Memory, stop and use the replace-story-memory skill instead.
+Use this when a person's story has never been uploaded to FamilySearch. If a story Memory for this person is already there, don't stop or ask: go straight on with the replace-story-memory skill (step 3.2).
 
-The user's request to upload the story is their approval to add this Memory and its tags. Ask again only if something differs from what they asked for (a different file, a person not in the People list, an existing Memory with the same title).
+The user's request to upload the story is their approval to add this Memory and its tags. It is also their approval to replace an older story Memory and delete it, as replace-story-memory does. Ask again only if something differs from what they asked for (a different file, a person not in the People list).
 
 ## 1. Find the files
 
 1. Work in the Genealogy folder on the computer this chat is linked to (the `genealogy_root` folder named in `genealogy_config.json`). Ignore "._" files.
 2. In Family Research Logs/<Surname> Family/<Full Name> <PID>/ find:
-   - the story PDF: "Story_<Full Name>, <birth year>–<death year>.pdf" (maiden name with married names in parentheses, e.g. "Story_Mary Ann Smith (Jones), 1859–1925.pdf"). Older stories may still be named "Ancestor_Story_<Full Name> <birth year>.pdf"; use whichever is in the folder (not the Superseded/ copies).
+   - the story PDF: "Story_<Full Name>, <birth year>–<death year>.pdf" (maiden name only, e.g. "Story_Mary Ann Smith, 1859–1925.pdf"). Older stories may still be named "Ancestor_Story_<Full Name> <birth year>.pdf"; use whichever is in the folder (not the Superseded/ copies).
    - People in <Full Name> <birth year> story.xlsx
 3. If either file is missing, stop and tell the user. If the story PDF is older than the story .docx, say so and ask before uploading.
 4. If the story starts with "LIVING – ask Public or Private before uploading to Memories" (older files say "LIVING – do not upload to Memories"), or any person to be tagged is living, don't refuse: ask the user "Upload as a Public or a Private Memory?" and wait for the answer. Use that answer on the visibility screen. The user decides. Check the People list for living people after step 3.3 and ask then if needed.
@@ -31,16 +31,16 @@ The user's request to upload the story is their approval to add this Memory and 
 Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 
 1. Open https://www.familysearch.org/tree/person/memories/<target PID>.
-2. If a Memory with the same title (or another story for this person, titled "Story_…", "Life of …" or "Ancestor_Story_…") is already there, stop and tell the user to use replace-story-memory.
+2. If a story for this person (titled "Story_…", "Life of …" or "Ancestor_Story_…") is already there, switch to the replace-story-memory skill and carry on from its step 3, without asking. Say in one line that you are replacing the old Memory. Exception: if that Memory already has the same title as the current PDF and the tracker's "Story uploaded" date is on or after its "Story date", the story on FamilySearch is already current: stop and say so.
 3. For each PID in the list, check that the person page opens. Tag living and deceased people alike: a living person the user added is private to the user, and the user wants them tagged. Note any PID that won't open (private to someone else, merged or not found), and don't tag it.
 
 ## 4. Upload the PDF
 
 1. On the target's Memories tab, click Add Memories and choose to upload a file.
 2. Upload the story PDF with the browser's file upload tool. If the tool can't reach the file on this computer, ask the user to drag the PDF into the open FamilySearch upload window, then carry on from step 3 once it appears.
-3. Title: the PDF's file name without .pdf, e.g. "Story_Mary Ann Smith (Jones), 1859–1925". FamilySearch usually fills this in from the file name; check it and correct it if needed.
+3. Title: the PDF's file name without .pdf, e.g. "Story_Mary Ann Smith, 1859–1925". FamilySearch usually fills this in from the file name; check it and correct it if needed.
 4. Add a date range of the person's birth year to death year (e.g. 1859 to 1925), as the earlier story Memories have.
-5. Description (optional): the story's title line, e.g. "Life of Mary Ann Smith (Jones), 1859–1925" (no "The" at the start).
+5. Description (optional): the story's title line, e.g. "Life of Mary Ann Smith, 1859–1925" (no "The" at the start).
 6. On the visibility screen keep Make Public unless the user chose Private. Save. Don't accept any new terms or change any account settings. If FamilySearch asks for either, stop and ask the user.
 
 ## 5. Tag the people

@@ -34,7 +34,7 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 1. On the person's Memories tab, click Add Memories, then Upload.
 2. Use `find` to locate the dialog's hidden file input, then the browser's file upload tool with the log PDF's full path as the only file. Don't click the Select Files button, which opens a file picker you can't see. If the tool can't reach the file, ask the user to drag the PDF into the open upload window, then carry on.
 3. Fill in the details screen. Wait a few seconds for it to load, then use `find` to get the Title, Description and Date fields and click or type into them by reference, not by screen position. For each, select all the text first, then type. Read the field values back before clicking Continue.
-   - Title: "Research Log <Full Name>", using the full name as in the log file name, e.g. "Research Log Mary Ann Smith (Jones)". FamilySearch fills in the file name; clear it and type this title instead.
+   - Title: "Research Log <Full Name>", using the full name as in the log file name, e.g. "Research Log Mary Ann Smith" (no married name in parentheses). FamilySearch fills in the file name; clear it and type this title instead.
    - Description: "Research log, <date and re-run from header_line>", e.g. "Research log, 29 Nov 2026 (re-run 1)".
    - Date: type "from <birth year> to <death year>" and pick the suggested standard date. Leave it blank if the birth year is unknown.
    - Place: leave blank.

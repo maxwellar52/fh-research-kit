@@ -10,12 +10,18 @@ is added at the right, styled like the last header.
 
 "Story date" is the date the current story was made ("3 Dec 2026"), empty if there is none.
 Older data files may still name the retired columns "Story (Y/N)", "Family Evaluation" and
-"Evaluation date": those are ignored, so they never come back into the tracker."""
-import sys, json, openpyxl, copy
+"Evaluation date": those are ignored, so they never come back into the tracker.
+
+The Name column holds the person's name without any married name in parentheses
+("Ellen Brown", not "Ellen Brown (Taylor)"); a trailing "(…)" in tracker_entry's Name is dropped.
+Married names are not used anywhere: not in names, file names, headings or Memory titles."""
+import sys, json, openpyxl, copy, re
 wb = openpyxl.load_workbook(sys.argv[1]); ws = wb['Tracker']
 e = json.load(open(sys.argv[2], encoding='utf-8'))['tracker_entry']
 for old in ('Story (Y/N)', 'Family Evaluation', 'Evaluation date'):   # retired columns
     e.pop(old, None)
+if e.get('Name'):
+    e['Name'] = re.sub(r'\s*\([^)]*\)\s*$', '', str(e['Name'])).strip()
 head = [c.value for c in ws[1]]
 for h in e:
     if h not in head:

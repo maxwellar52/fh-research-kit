@@ -1,0 +1,5 @@
+{
+  "name": "upload-final-note",
+  "version": "1.0.0",
+  "description": "Add the Final Note (an Alert Note pointing readers to the Research Log and Story Memories) to a person in FamilySearch, once their log and story are both uploaded. Use for \"add the final note\", \"upload the final note\"."
+}

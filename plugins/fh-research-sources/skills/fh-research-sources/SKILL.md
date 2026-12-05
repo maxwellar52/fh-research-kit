@@ -109,7 +109,7 @@ If anything is missing, stop before doing any work. Do not run part of the skill
 6. **Scope.** **Living people.** A living person the user adds to FamilySearch is private to the user: only the user can see and edit the profile, its PID and its sources until the person is marked deceased. So treat them like anyone else in the tree: open and read their pages, name them with their PID in the log, count sources attached to them, and suggest attaching records to them. Tag living people in Memories and attach records to them exactly as for deceased people. FamilySearch warns that Memories attached to a living person's profile could be seen by anyone; the user knows this and wants living people included. Research the target ancestor only. Offer to create logs for spouses or children found along the way. Never edit FamilySearch. Suggest changes only; the user makes them.
 
 7. **Save.** Write the findings to json_data/data_<Full Name>.json in the person's folder, with the date on the header line.
-   - **Folder** (create it if needed, reusing an existing surname folder): `Genealogy/Family Research Logs/<Surname> Family/<Full Name> <PID>/`. If step 1 found no relationship, use `Genealogy/Family Research Logs/XXNot in my line/<Full Name> <PID>/`. A spouse related by marriage goes under their own surname's Family folder. Folder and JSON names leave out the married name in parentheses.
+   - **Folder** (create it if needed, reusing an existing surname folder): `Genealogy/Family Research Logs/<Surname> Family/<Full Name> <PID>/`. If step 1 found no relationship, use `Genealogy/Family Research Logs/XXNot in my line/<Full Name> <PID>/`. A spouse related by marriage goes under their own surname's Family folder. Never add a married name in parentheses to a name: not in folder, file or JSON names, nor in `name`, `file`, `header_line` or `footer`.
    - **Fields** (the build scripts read exactly these; tables are lists of rows):
      - `name`, `pid`, `birth`, `death`, `burial`, `research_date`, `places`, `countries_selected`, `sites_selected`
      - `file`: "Log_<Full Name>, <birth year>–<death year>" (name and date rules as in fh-build-log)
@@ -117,7 +117,7 @@ If anything is missing, stop before doing any work. Do not run part of the skill
      - `identification`: [field, details] · `vital_events`: [event, date, location and evidence] · `spouses`: [name, marriage date and place / notes] · `children`: [name, identification and notes]
      - `sources`: [#, full citation, URL, Attached in FS? (Y/N/D), date accessed, findings / notes]
      - `notes`: [heading, [paragraph, …]] · `searches`: [site / collection, search terms ("—" if none), result] · `tree_actions`: [title, [step, …]]
-     - `tracker_entry`: {"Name", "PID", "FamilySearch URL", "Birth", "Death", "In my line?", "Log file", "Folder", "Status", "Log date", "Superseded copy", "Story date"} ("Story date" is empty until a story is made)
+     - `tracker_entry`: {"Name", "PID", "FamilySearch URL", "Birth", "Death", "In my line?", "Log file", "Folder", "Status", "Log date", "Superseded copy", "Story date"} ("Story date" is empty until a story is made). "Name" is the name without any married name in parentheses ("Ellen Brown", not "Ellen Brown (Taylor)"), and so are all names and file names.
    - Every URL must be a full https link. Put a space, not punctuation, straight after a URL where you can.
 
 ## Next: build the log

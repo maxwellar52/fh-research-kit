@@ -46,6 +46,11 @@
       "name": "upload-log-memory",
       "source": "./plugins/upload-log-memory",
       "description": "Upload a person's research log PDF to their FamilySearch Memories, or replace an older log Memory after a re-run. Use for \"upload the log\", \"add the log to FamilySearch\", \"post the log as a memory\", \"replace the log memory\"."
+    },
+    {
+      "name": "upload-final-note",
+      "source": "./plugins/upload-final-note",
+      "description": "Add the Final Note (an Alert Note pointing readers to the Research Log and Story Memories) to a person in FamilySearch, once their log and story are both uploaded. Use for \"add the final note\", \"upload the final note\"."
     }
   ],
   "description": "Family history research skills for Claude: research logs, ancestor stories and Memories uploads for people who use the FamilySearch website."

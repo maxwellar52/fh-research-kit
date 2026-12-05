@@ -103,7 +103,7 @@ Save `json_data/evaldata_<Father Full Name>.json` in the father's folder: `Famil
 - `searches`: every search, including ones that found nothing
 - `tree_intro`, `tree_actions`: step-by-step FamilySearch fixes. Give each a reason the user can paste, and cite tree profiles as "FamilySearch Family Tree, Name (PID), URL"
 - `unresolved`: the open questions
-- `tracker_entry`: the father's tracker row. The tracker has no column for the evaluation's file or date (the app finds the evaluation from its file in the folder), so if the tracker already has a row with this PID, give only `PID`. If there is no row, also give `Name`, `FamilySearch URL`, `Birth`, `Death`, `In my line?`, `Folder` ("Genealogy/Family Research Logs/...") and `Status` (a one-line result and what is still to do); leave `Log file`, `Log date`, `Superseded copy` and `Story date` empty.
+- `tracker_entry`: the father's tracker row. The tracker has no column for the evaluation's file or date (the app finds the evaluation from its file in the folder), so if the tracker already has a row with this PID, give only `PID`. If there is no row, also give `Name` (never with a married name in parentheses), `FamilySearch URL`, `Birth`, `Death`, `In my line?`, `Folder` ("Genealogy/Family Research Logs/...") and `Status` (a one-line result and what is still to do); leave `Log file`, `Log date`, `Superseded copy` and `Story date` empty.
 
 Every URL must be a full https link; `evaluate.py` makes them clickable.
 

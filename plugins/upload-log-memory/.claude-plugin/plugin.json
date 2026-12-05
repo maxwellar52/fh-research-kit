@@ -1,5 +1,5 @@
 {
   "name": "upload-log-memory",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Upload a person's research log PDF to their FamilySearch Memories, or replace an older log Memory after a re-run. Use for \"upload the log\", \"add the log to FamilySearch\", \"post the log as a memory\", \"replace the log memory\"."
 }

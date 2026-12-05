@@ -9,15 +9,15 @@ description: "Replace a story that is already a FamilySearch Memory with its new
 
 Use this when a person's story is already a Memory on FamilySearch and the story has since been rebuilt. If the person has no story Memory yet, stop and use the upload-story-memory skill instead.
 
-FamilySearch does not let you swap the file inside an existing Memory. So this skill uploads the new PDF as a new Memory, gives it the same tags as the old one (plus anyone new in the People list), and then removes the old Memory once the user confirms.
+FamilySearch does not let you swap the file inside an existing Memory. So this skill uploads the new PDF as a new Memory, gives it the same tags as the old one (plus anyone new in the People list), and then deletes the old Memory.
 
-The user's request to replace the story is their approval to upload the new Memory and tag it. Deleting the old Memory is permanent, so always ask before deleting it (step 6).
+The user's request to replace the story (or to upload it, from the app's Upload Story button) is their approval to upload the new Memory, tag it and delete the old story Memory. Don't ask before deleting. FamilySearch keeps deleted Memories in the Gallery's Recently Deleted for 120 days.
 
 ## 1. Find the files
 
 1. Work in the Genealogy folder on the computer this chat is linked to (the `genealogy_root` folder named in `genealogy_config.json`). Ignore "._" files.
 2. In Family Research Logs/<Surname> Family/<Full Name> <PID>/ find:
-   - the current story PDF: "Story_<Full Name>, <birth year>–<death year>.pdf" (maiden name with married names in parentheses, e.g. "Story_Mary Ann Smith (Jones), 1859–1925.pdf"). Older stories may still be named "Ancestor_Story_<Full Name> <birth year>.pdf"; use whichever is in the folder (not the Superseded/ copies).
+   - the current story PDF: "Story_<Full Name>, <birth year>–<death year>.pdf" (maiden name only, e.g. "Story_Mary Ann Smith, 1859–1925.pdf"; older files may still carry a married name in parentheses). Older stories may still be named "Ancestor_Story_<Full Name> <birth year>.pdf"; use whichever is in the folder (not the Superseded/ copies).
    - People in <Full Name> <birth year> story.xlsx
 3. If the story PDF is missing, stop and tell the user. If the PDF is older than the story .docx, say so and ask before going on.
 4. If the story starts with "LIVING – ask Public or Private before uploading to Memories" (older files say "LIVING – do not upload to Memories"), or any person to be tagged is living, don't refuse: ask the user "Upload as a Public or a Private Memory?" and wait for the answer. Use that answer on the visibility screen. The user decides. If the old Memory was Private, ask too.
@@ -43,9 +43,9 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 1. On the target's Memories tab, click Add Memories, then Upload.
 2. Try the browser's file upload tool with the PDF. If it can't reach the file (common on some computers), ask the user to drag the PDF into the open FamilySearch upload window, then carry on once it shows as uploaded.
 3. Open the new Memory (Info panel, Edit Details):
-   - Title: the PDF's file name without .pdf, e.g. "Story_Mary Ann Smith (Jones), 1859–1925". FamilySearch usually fills this from the file name; check it.
+   - Title: the PDF's file name without .pdf, e.g. "Story_Mary Ann Smith, 1859–1925". FamilySearch usually fills this from the file name; check it. The old Memory may have a married name in its title; the new one does not.
    - Date: birth year to death year, as on the old Memory.
-   - Description: the story's title line, e.g. "Life of Mary Ann Smith (Jones), 1859–1925".
+   - Description: the story's title line, e.g. "Life of Mary Ann Smith, 1859–1925".
 4. On the visibility screen keep Make Public unless the user chose Private. Save. Don't accept new terms or change account settings; if FamilySearch asks, stop and ask the user.
 
 ## 5. Tag the new Memory
@@ -54,11 +54,12 @@ Use Claude in Chrome (load the chrome-browser skill first). Open a new tab.
 2. For each PID in the tag list, type the PID in the search box, check that the name and dates match, and click the person.
 3. Re-read the Tagged People list and compare it with the tag list. Fix any missing or wrong tag before going on.
 
-## 6. Remove the old Memory (ask first)
+## 6. Delete the old Memory
 
-1. Only after the new Memory has every tag, ask the user: "The new story Memory is up with all N tags. Delete the old Memory '<old title>' (uploaded <date>)? This can't be undone." Wait for a clear yes.
-2. If yes: open the old Memory and delete it (it is your own upload). Confirm it no longer appears on the Memories tab.
-3. If no, or no answer: leave the old Memory in place and say so in the report.
+1. Only after the new Memory has every tag from the tag list: open the old Memory found in step 3 and check it is that one (its title, and the older date in its header). Never delete the new Memory, a log Memory or any other Memory.
+2. Open its ⋮ menu, choose Delete and confirm (it is your own upload). Don't ask the user first.
+3. Re-open the Memories tab and confirm only the new story is listed.
+4. If the new Memory is missing any tag you could not fix, or the old Memory is not your own upload, leave the old one in place and say why in the report.
 
 ## 7. Report
 
@@ -72,8 +73,8 @@ Don't change the log or the story. Record the upload in the tracker: run from Ge
 
 ## Rules
 
-- Never edit any person's FamilySearch tree data. This skill only adds the new Memory, tags it, and (with a yes) deletes the old one.
-- Never delete the old Memory before the new one is uploaded and fully tagged, and never without the user's yes.
+- Never edit any person's FamilySearch tree data. This skill only adds the new Memory, tags it, and deletes the old story Memory.
+- Never delete the old Memory before the new one is uploaded and fully tagged. Delete only the old story Memory found in step 3.
 - For a story marked LIVING, or one tagging living people, never refuse and never choose for the user: ask Public or Private.
 - Never tag <Researcher Name>. Living people in the People list are tagged like everyone else.
 - If the browser tool fails two or three times on the same step, stop and tell the user what happened.

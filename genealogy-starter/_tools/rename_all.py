@@ -1,7 +1,8 @@
 """rename_all.py — rename every person's research log and story to the new style:
     Log_<Full Name>, <birth year>–<death year>.docx/.pdf
     Story_<Full Name>, <birth year>–<death year>.docx/.pdf
-e.g. Log_Mary Ann Smith (Jones), 1859–1925.pdf
+e.g. Log_Mary Ann Smith, 1859–1925.pdf
+(no married name in parentheses: one in the JSON is dropped)
 
 The name and years come from each person's json_data/data_<Name>.json
 (the story title, or the log header line). The JSON is updated to match, and the
@@ -24,7 +25,7 @@ out, problems = [], []
 
 
 def base_name(d):
-    """'Mary Ann Smith (Jones), 1859–1925' from the JSON."""
+    """'Mary Ann Smith, 1859–1925' from the JSON (any married name in parentheses dropped)."""
     t = (d.get('story') or {}).get('title_line') or ''
     m = re.match(r'^(?:The )?Life of (.+?), ((?:abt )?\d{4}' + DASH + r'.+)$', t)
     if m:
@@ -35,6 +36,7 @@ def base_name(d):
         if not m:
             return None
         name, years = m.group(1), m.group(2)
+    name = re.sub(r'\s*\([^)]*\)', '', name).strip()
     # '?' is not allowed in file names on Windows, so an unknown death year is 'unknown'
     years = years.replace(DASH + 'Deceased', DASH + 'unknown').replace(DASH + '?', DASH + 'unknown')
     return f'{name}, {years}'

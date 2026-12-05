@@ -489,6 +489,35 @@ class BlueButton(tk.Canvas):
         self.config(cursor="hand2" if self.enabled else "arrow")
 
 
+class TabButton(tk.Canvas):
+    """A tab in the heading row: green with white text when it is the open tab, light grey otherwise.
+    The notebook's own tabs are hidden, so these sit beside the app's name instead."""
+    ON, ON_TEXT, OFF, OVER, OFF_TEXT = GREEN, "white", "#E2E6EA", "#D0D6DC", "#1F2A33"
+    PADX, PADY, RADIUS = 16, 7, 9
+
+    def __init__(self, parent, text, command):
+        from tkinter import font as tkfont
+        f = tkfont.nametofont("TkDefaultFont").copy()
+        f.configure(weight="bold")
+        self._font = f
+        w, h = f.measure(text) + 2 * self.PADX, f.metrics("linespace") + 2 * self.PADY
+        bg = ttk.Style().lookup("TFrame", "background") or parent.winfo_toplevel().cget("bg")
+        super().__init__(parent, width=w, height=h, bg=bg, highlightthickness=0, borderwidth=0, cursor="hand2")
+        r, x2, y2 = self.RADIUS, w - 1, h - 1
+        pts = [r, 0, x2 - r, 0, x2, 0, x2, r, x2, y2 - r, x2, y2, x2 - r, y2, r, y2, 0, y2, 0, y2 - r, 0, r, 0, 0]
+        self.shape = self.create_polygon(pts, smooth=True, splinesteps=24, fill=self.OFF, outline="")
+        self.label = self.create_text(w / 2, h / 2, text=text, fill=self.OFF_TEXT, font=f)
+        self.command, self.on = command, False
+        self.bind("<Enter>", lambda e: self.on or self.itemconfig(self.shape, fill=self.OVER))
+        self.bind("<Leave>", lambda e: self.on or self.itemconfig(self.shape, fill=self.OFF))
+        self.bind("<ButtonRelease-1>", lambda e: self.command())
+
+    def set_on(self, on):
+        self.on = on
+        self.itemconfig(self.shape, fill=self.ON if on else self.OFF)
+        self.itemconfig(self.label, fill=self.ON_TEXT if on else self.OFF_TEXT)
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -532,6 +561,9 @@ class App(tk.Tk):
         except Exception:
             pass
         ttk.Label(head, text=APP, foreground=GREEN, font=("TkDefaultFont", 22, "bold")).pack(side="left")
+        # the tabs sit in the heading row, about one button's length after the name
+        self.tab_bar = ttk.Frame(head)
+        self.tab_bar.pack(side="left", padx=(110, 0))
         ttk.Separator(self).pack(fill="x", padx=8, pady=(4, 2))
 
         top = ttk.Frame(self)
@@ -545,15 +577,27 @@ class App(tk.Tk):
         self.status_var = tk.StringVar(value="Ready.")
         ttk.Label(self, textvariable=self.status_var, relief="sunken", anchor="w").pack(fill="x", side="bottom")
 
-        # tabs across the top, like a web browser: the Builder, and the Upload Status report
-        self.nb = ttk.Notebook(self)
+        # three pages: the Builder, the Upload Status report and the Upload Stats summary. The notebook's
+        # own tabs are hidden; the TabButtons in the heading row switch between the pages.
+        st = ttk.Style()
+        st.layout("Tabless.TNotebook.Tab", [])
+        self.nb = ttk.Notebook(self, style="Tabless.TNotebook")
         self.nb.pack(fill="both", expand=True, **pad)
         builder = ttk.Frame(self.nb)
-        self.nb.add(builder, text="   Builder   ")
+        self.nb.add(builder, text="Builder")
         self.up_tab = ttk.Frame(self.nb, padding=6)
-        self.nb.add(self.up_tab, text="   Upload Status   ")
+        self.nb.add(self.up_tab, text="Upload Status")
+        self.stats_tab = ttk.Frame(self.nb, padding=10)
+        self.nb.add(self.stats_tab, text="Upload Stats")
+        self.tab_buttons = {}
+        for page in (builder, self.up_tab, self.stats_tab):
+            b = TabButton(self.tab_bar, self.nb.tab(page, "text"), command=lambda w=page: self.nb.select(w))
+            b.pack(side="left", padx=(0, 6))
+            self.tab_buttons[str(page)] = b
+        self.tab_buttons[str(builder)].set_on(True)
         self.nb.bind("<<NotebookTabChanged>>", lambda e: self.tab_changed())
         self._build_uploads(self.up_tab)
+        self._build_stats(self.stats_tab)
 
         panes = ttk.PanedWindow(builder, orient="horizontal")
         panes.pack(fill="both", expand=True, pady=(4, 0))
@@ -665,7 +709,14 @@ class App(tk.Tk):
 
     UP_COLS = (("name", "Person", 260), ("pid", "PID", 90), ("family", "Family", 150),
                ("log", "Log", 170), ("story", "Story", 170), ("evaluation", "Family Evaluation", 170),
-               ("logdate", "Log date", 140))
+               ("logdate", "Log Date", 140))
+    # row colours: (tag, colour, name, meaning)
+    ROW_COLOURS = (("done", "#C3E6A8", "Green", "Complete: log and story both uploaded"),
+                   ("needs", "#F6C9C4", "Red", "Nothing uploaded yet (not uploaded, out of date or not known —)"),
+                   ("log", "#B9D7F5", "Blue", "Only the log uploaded"),
+                   ("story", "#FFE98A", "Yellow", "Only the story uploaded"))
+    # white: no log or story, so the row colour has nothing to follow; the person has a Family Evaluation
+    WHITE_ROW = ("", "white", "White", "Family Evaluations")
     UP_SHOW = ("Everyone", "Needs uploading (not uploaded or out of date)", "Not known (check in FamilySearch)",
                "Everything uploaded")
 
@@ -697,12 +748,14 @@ class App(tk.Tk):
         self.up_tree.config(yscrollcommand=ysb.set)
         self.up_tree.pack(side="left", fill="both", expand=True)
         ysb.pack(side="right", fill="y")
-        self.up_tree.tag_configure("needs", background="#FBE3E1", foreground="black")
-        self.up_tree.tag_configure("check", background="#FFF4D6", foreground="black")
-        self.up_tree.tag_configure("done", background="#E6F2DA", foreground="black")
+        for tag, colour, _, _ in self.ROW_COLOURS:
+            self.up_tree.tag_configure(tag, background=colour, foreground="black")
+        # no log or story: plain white, or the Mac's Dark Mode would paint the row dark brown-grey
+        self.up_tree.tag_configure("plain", background="white", foreground="black")
         self.up_tree.bind("<Double-1>", lambda e: self.open_upload_person())
         # the row colours paint over the Mac's selection highlight, so the chosen row gets its own colour
-        self.up_tree.tag_configure("chosen", background="#2F6FD6", foreground="white")
+        # (dark grey, since blue now means "only a log written")
+        self.up_tree.tag_configure("chosen", background="#4A4A4A", foreground="white")
         self.up_tag = {}
         self.up_tree.bind("<<TreeviewSelect>>", lambda e: (self.show_chosen_row(), self.set_up_buttons()))
 
@@ -718,13 +771,103 @@ class App(tk.Tk):
         self.b_mark_open.pack(side="left", padx=(0, 6))
         self.b_mark_fs = BlueButton(marks, text="Open in FS", command=self.open_upload_fs)
         self.b_mark_fs.pack(side="left", padx=(0, 6))
+        # only for a green row (log and story both uploaded): ask Claude to add the Final Note in FamilySearch
+        self.b_final_note = BlueButton(marks, text="Upload Final Note", command=self.upload_final_note)
+        # only with Show: "Not known": after checking FamilySearch, record the story as uploaded on its Story date
+        self.b_story_checked = BlueButton(marks, text="Checked: Mark Story with Story Date",
+                                          command=self.mark_story_checked)
         self.up_count = tk.StringVar()
         ttk.Label(tab, textvariable=self.up_count, foreground="gray").pack(anchor="w", pady=(6, 0))
+        key = ttk.Frame(tab)
+        key.pack(anchor="w", pady=(6, 2))
+        for i, (_, colour, _, meaning) in enumerate(self.ROW_COLOURS + (self.WHITE_ROW,)):
+            self._swatch(key, colour).grid(row=i // 3, column=2 * (i % 3), padx=(0 if i % 3 == 0 else 24, 6), pady=2)
+            ttk.Label(key, text=meaning).grid(row=i // 3, column=2 * (i % 3) + 1, sticky="w", pady=2)
         ttk.Label(tab, text="✓ uploaded (date)   ✗ not uploaded   ⚠ out of date: a newer version was made after "
-                            "the upload   ? not known: check FamilySearch, then mark it   — no such file",
+                            "the upload   — no such file, or not known yet: check FamilySearch, then mark it",
                   foreground="gray").pack(anchor="w")
         self.up_rows, self.up_sort = [], ("name", False)
         self.set_up_buttons()
+
+    @staticmethod
+    def _swatch(parent, colour, size=16):
+        """A small box filled with one row colour, for the colour keys."""
+        return tk.Frame(parent, width=size, height=size, bg=colour, highlightthickness=1,
+                        highlightbackground="#7A7A7A")
+
+    @staticmethod
+    def row_colour(r):
+        """The row's colour tag, from what is uploaded to FamilySearch: done (green, log and story),
+        log (blue, only the log), story (yellow, only the story), needs (red, neither), or "" (no log or story)."""
+        lg, sy = r["states"]["log"][0], r["states"]["story"][0]
+        if lg == "none" and sy == "none":
+            return ""
+        return ("done" if lg == "done" and sy == "done"
+                else "log" if lg == "done"
+                else "story" if sy == "done"
+                else "needs")
+
+    # ----- the Upload Stats tab -----
+
+    STAT_COLS = (("done", "✓ Uploaded"), ("needs", "✗ Not uploaded"), ("old", "⚠ Out of date"),
+                 ("check", "— Not known"), ("none", "No file"))
+
+    def _build_stats(self, tab):
+        ttk.Label(tab, text="Upload Stats", font=("TkDefaultFont", 16, "bold")).pack(anchor="w")
+        ttk.Label(tab, text="Everyone in the tracker and every person folder, whatever the Upload Status tab is "
+                            "showing. Updated each time this tab is opened.", foreground="gray").pack(anchor="w")
+        self.stats_people = tk.StringVar()
+        ttk.Label(tab, textvariable=self.stats_people, font=("TkDefaultFont", 13)).pack(anchor="w", pady=(10, 4))
+
+        ttk.Label(tab, text="Uploads to FamilySearch Memories", font=("TkDefaultFont", 13, "bold")).pack(
+            anchor="w", pady=(10, 4))
+        grid = tk.Frame(tab, bg="#B8BEC4")      # the gaps between the cells make the lines of the table
+        grid.pack(anchor="w")
+        heads = ("",) + tuple(t for _, t in self.STAT_COLS) + ("Total with a file",)
+        for c, t in enumerate(heads):
+            tk.Label(grid, text=t, bg="#E2E6EA", fg="black", font=("TkDefaultFont", 12, "bold"),
+                     padx=14, pady=6).grid(row=0, column=c, sticky="nsew", padx=1, pady=1)
+        self.stats_cells = {}
+        for r, (kind, name) in enumerate((("log", "Logs"), ("story", "Stories"),
+                                          ("evaluation", "Family Evaluations")), start=1):
+            tk.Label(grid, text=name, bg="#F4F6F8", fg="black", font=("TkDefaultFont", 12, "bold"),
+                     padx=14, pady=6, anchor="w").grid(row=r, column=0, sticky="nsew", padx=1, pady=1)
+            for c in range(1, len(heads)):
+                v = tk.StringVar()
+                tk.Label(grid, textvariable=v, bg="white", fg="black", font=("TkDefaultFont", 12),
+                         padx=14, pady=6).grid(row=r, column=c, sticky="nsew", padx=1, pady=1)
+                self.stats_cells[(kind, c)] = v
+
+        ttk.Label(tab, text="People by row colour on Upload Status", font=("TkDefaultFont", 13, "bold")).pack(
+            anchor="w", pady=(18, 4))
+        key = ttk.Frame(tab)
+        key.pack(anchor="w")
+        self.stats_colours = {}
+        for i, (tag, colour, name, meaning) in enumerate(self.ROW_COLOURS + (self.WHITE_ROW,)):
+            self._swatch(key, colour, 18).grid(row=i, column=0, padx=(0, 8), pady=3)
+            v = tk.StringVar()
+            ttk.Label(key, textvariable=v, width=4, anchor="e", font=("TkDefaultFont", 12, "bold")).grid(
+                row=i, column=1, padx=(0, 10), pady=3)
+            ttk.Label(key, text=f"{name}: {meaning}").grid(row=i, column=2, sticky="w", pady=3)
+            self.stats_colours[tag] = v
+
+    def fill_stats(self):
+        if not hasattr(self, "stats_cells"):
+            return
+        rows = self.up_rows
+        in_tracker = sum(1 for r in rows if r["states"]["log"][1] != "? Not in tracker")
+        self.stats_people.set(f"{len(rows)} people:  {in_tracker} in the tracker"
+                              + (f",  {len(rows) - in_tracker} with a folder but no tracker row"
+                                 if len(rows) - in_tracker else ""))
+        for kind in ("log", "story", "evaluation"):
+            counts = {k: 0 for k, _ in self.STAT_COLS}
+            for r in rows:
+                counts[r["states"][kind][0]] += 1
+            for c, (k, _) in enumerate(self.STAT_COLS, start=1):
+                self.stats_cells[(kind, c)].set(str(counts[k]))
+            self.stats_cells[(kind, len(self.STAT_COLS) + 1)].set(str(len(rows) - counts["none"]))
+        for tag, v in self.stats_colours.items():
+            v.set(str(sum(1 for r in rows if self.row_colour(r) == tag)))
 
     @staticmethod
     def _parse_day(v):
@@ -759,7 +902,7 @@ class App(tk.Tk):
             return "done", "✓ Uploaded"
         if v == "No":
             return "needs", "✗ Not uploaded"
-        return "check", "? Not known"
+        return "check", "—"   # not known: shown as a dash, coloured red
 
     def _evaluation_file(self, pid):
         """The newest Family Evaluation .docx or .pdf in this person's folder, or None."""
@@ -769,7 +912,7 @@ class App(tk.Tk):
 
     def load_uploads(self):
         """One row per person in the tracker, plus person folders the tracker doesn't have yet."""
-        rows = []
+        rows, self.up_error = [], None
         tracker = self.gen and self.gen / TRACKER
         seen = set()
         if tracker and tracker.is_file():
@@ -794,14 +937,19 @@ class App(tk.Tk):
                     states = {"log": self._up_state(col(r, "Log uploaded"), bool(col(r, "Log file")), made),
                               "story": self._up_state(col(r, "Story uploaded"), has_story, self._parse_day(story)),
                               "evaluation": self._up_state(col(r, "Evaluation uploaded"), bool(ev), ev_made)}
+                    if ev_made and states["evaluation"][0] in ("check", "needs"):   # made, not on FamilySearch
+                        states["evaluation"] = (states["evaluation"][0],
+                                                f"{ev_made.day} {ev_made.strftime('%b %Y')}  Not in FH")
                     logdate = col(r, "Log date")
                     if made and (isinstance(logdate, (datetime.date, datetime.datetime))
                                  or re.match(r"\d{4}-\d{2}-\d{2}", str(logdate))):
                         logdate = f"{made.day} {made.strftime('%b %Y')}"   # the tracker has both styles
                     rows.append({"name": str(col(r, "Name") or ""), "pid": str(pid), "family": family,
-                                 "states": states, "logdate": str(logdate or "")})
+                                 "states": states, "logdate": str(logdate or ""),
+                                 "storydate": (lambda d: f"{d.day} {d.strftime('%b %Y')}" if d else "")(
+                                     self._parse_day(story))})
             except Exception as e:
-                self.up_count.set(f"Could not read {TRACKER}: {e}")
+                self.up_error = f"Could not read {TRACKER}: {e}"
         for p in self.people:   # folders with no tracker row
             pid = folder_pid(p)
             if pid and pid.upper() not in seen:
@@ -821,7 +969,6 @@ class App(tk.Tk):
         rows = sorted(self.up_rows, key=lambda r: (r["states"][key][1] if key in r["states"] else r[key]).lower(),
                       reverse=rev)
         self.up_tree.delete(*self.up_tree.get_children())
-        totals = {k: {"done": 0, "needs": 0, "old": 0, "check": 0, "none": 0} for k in ("log", "story", "evaluation")}
         shown = 0
         for r in rows:
             st = {s for s, _ in r["states"].values()}
@@ -838,18 +985,15 @@ class App(tk.Tk):
                 continue
             if words and not all(w in f"{r['name']} {r['family']}".lower() for w in words):
                 continue
-            for k, (s, _) in r["states"].items():
-                totals[k][s] += 1
-            tag = "needs" if cst & {"needs", "old"} else "check" if "check" in cst else "done" if "done" in cst else ""
+            tag = self.row_colour(r) or "plain"
             self.up_tag[r["pid"]] = tag
             self.up_tree.insert("", "end", iid=r["pid"], tags=(tag,),
                                 values=(r["name"], r["pid"], r["family"], r["states"]["log"][1],
                                         r["states"]["story"][1], r["states"]["evaluation"][1], r["logdate"]))
             shown += 1
-        say = lambda k, n: (f"{n}: {totals[k]['done']} uploaded, {totals[k]['needs']} not uploaded, "
-                            f"{totals[k]['old']} out of date, {totals[k]['check']} not known")
-        self.up_count.set(f"{shown} of {len(self.up_rows)} people.   " + "   ·   ".join(
-            (say("log", "Logs"), say("story", "Stories"), say("evaluation", "Evaluations"))))
+        self.up_count.set(self.up_error or f"Showing {shown} of {len(self.up_rows)} people. "
+                                           "The totals are on the Upload Stats tab.")
+        self.fill_stats()
         if keep:
             self.select_upload(keep[0])
         self.set_up_buttons()
@@ -872,6 +1016,40 @@ class App(tk.Tk):
             self.b_mark_open.state(["!disabled"] if r else ["disabled"])
         if hasattr(self, "b_mark_fs"):
             self.b_mark_fs.state(["!disabled"] if r else ["disabled"])
+        if hasattr(self, "b_final_note"):
+            if r and self.row_colour(r) == "done":
+                if not self.b_final_note.winfo_manager():
+                    self.b_final_note.pack(side="left", padx=(0, 6), after=self.b_mark_fs)
+            else:
+                self.b_final_note.pack_forget()
+            self.b_final_note.state(["disabled"] if self.busy else ["!disabled"])
+        if hasattr(self, "b_story_checked"):
+            if self.up_show.current() == 2:          # Show: Not known (check in FamilySearch)
+                if not self.b_story_checked.winfo_ismapped():
+                    self.b_story_checked.pack(side="left", padx=(12, 6))
+            else:
+                self.b_story_checked.pack_forget()
+            ok = (r and r["states"]["story"] == ("check", "—") and r.get("storydate"))
+            self.b_story_checked.state(["!disabled"] if ok and not self.busy else ["disabled"])
+
+    def mark_story_checked(self):
+        """The story's upload was not known; the user has checked FamilySearch and it is in Memories,
+        so record it as uploaded on the tracker's Story date (the day the story was made)."""
+        r = self.chosen_upload()
+        if not r or not r.get("storydate") or self.tracker_open():
+            return
+        if not messagebox.askyesno(APP, f"You have checked FamilySearch and the story for {r['name']} ({r['pid']}) "
+                                        f"is in Memories.\n\nRecord it in the tracker as uploaded on its Story date, "
+                                        f"{r['storydate']}?"):
+            return
+        if mark_upload(self.gen, r["pid"], "story", "uploaded", Writer(self.q), date=r["storydate"]):
+            self.status_var.set(f"Tracker updated: story for {r['name']} uploaded {r['storydate']}.")
+        else:
+            self.status_var.set("The tracker was not updated — see Progress on the Builder tab.")
+        self.fill_uploads()
+        if r["pid"] in self.up_tree.get_children():
+            self.up_tree.selection_set(r["pid"])
+            self.up_tree.see(r["pid"])
 
     def mark_chosen(self, kind, action):
         r = self.chosen_upload()
@@ -898,6 +1076,20 @@ class App(tk.Tk):
             import webbrowser
             webbrowser.open(f"https://www.familysearch.org/tree/person/details/{r['pid'].upper()}")
 
+    def upload_final_note(self):
+        """Ask Claude to add the Final Note (an Alert Note pointing to the log and story Memories)
+        to the chosen person in FamilySearch. Only for a green row: log and story both uploaded."""
+        r = self.chosen_upload()
+        if not r or self.row_colour(r) != "done":
+            return
+        folder = next((p for p in self.people if (folder_pid(p) or "").upper() == r["pid"].upper()), None)
+        who = folder.name if folder else f"{r['name']} {r['pid']}"
+        if not messagebox.askyesno(APP, f"Ask Claude to add the Final Note to {r['name']} ({r['pid']}) in "
+                                        "FamilySearch?\n\nIt is an Alert Note pointing readers to the Research "
+                                        "Log and Story in their Memories."):
+            return
+        self.send_request(f"add the final note for {who} to FamilySearch")
+
     def open_upload_person(self):
         r = self.chosen_upload()
         if not r:
@@ -923,10 +1115,10 @@ class App(tk.Tk):
         return True
 
     def show_chosen_row(self):
-        """Colour the chosen row blue; every other row keeps its red, yellow or green."""
+        """Colour the chosen row dark grey; every other row keeps its red, yellow, blue or green."""
         sel = set(self.up_tree.selection())
         for iid in self.up_tree.get_children():
-            want = ("chosen",) if iid in sel else (self.up_tag.get(iid, ""),)
+            want = ("chosen",) if iid in sel else (self.up_tag.get(iid, "plain"),)
             if tuple(self.up_tree.item(iid, "tags")) != want:
                 self.up_tree.item(iid, tags=want)
 
@@ -942,7 +1134,11 @@ class App(tk.Tk):
 
     def tab_changed(self):
         """Keep the same person chosen when switching between the Builder and Upload Status tabs."""
-        if self.nb.select() == str(self.up_tab):
+        for page, b in self.tab_buttons.items():
+            b.set_on(page == self.nb.select())
+        if self.nb.select() == str(self.stats_tab):
+            self.fill_uploads()                  # reads the tracker again and fills the stats
+        elif self.nb.select() == str(self.up_tab):
             self.fill_uploads()
             pid = self.folder and folder_pid(self.folder)
             if pid and not self.select_upload(pid) and any(r["pid"].upper() == pid.upper() for r in self.up_rows):
