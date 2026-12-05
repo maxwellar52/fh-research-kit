@@ -946,6 +946,7 @@ class App(tk.Tk):
                         logdate = f"{made.day} {made.strftime('%b %Y')}"   # the tracker has both styles
                     rows.append({"name": str(col(r, "Name") or ""), "pid": str(pid), "family": family,
                                  "states": states, "logdate": str(logdate or ""),
+                                 "final_note": str(col(r, "Final Note") or "").strip(),   # date it was added
                                  "storydate": (lambda d: f"{d.day} {d.strftime('%b %Y')}" if d else "")(
                                      self._parse_day(story))})
             except Exception as e:
@@ -1017,7 +1018,7 @@ class App(tk.Tk):
         if hasattr(self, "b_mark_fs"):
             self.b_mark_fs.state(["!disabled"] if r else ["disabled"])
         if hasattr(self, "b_final_note"):
-            if r and self.row_colour(r) == "done":
+            if self.final_note_due(r):
                 if not self.b_final_note.winfo_manager():
                     self.b_final_note.pack(side="left", padx=(0, 6), after=self.b_mark_fs)
             else:
@@ -1076,11 +1077,17 @@ class App(tk.Tk):
             import webbrowser
             webbrowser.open(f"https://www.familysearch.org/tree/person/details/{r['pid'].upper()}")
 
+    def final_note_due(self, r):
+        """True for a green row (log and story both uploaded) whose Final Note is not yet added.
+        The tracker's "Final Note" column gets a date once it is (upload_status.py <PID> note uploaded),
+        and the note is added only once, so the button then stays hidden."""
+        return bool(r) and self.row_colour(r) == "done" and not r.get("final_note")
+
     def upload_final_note(self):
         """Ask Claude to add the Final Note (an Alert Note pointing to the log and story Memories)
-        to the chosen person in FamilySearch. Only for a green row: log and story both uploaded."""
+        to the chosen person in FamilySearch. Only for a green row whose note is not yet added."""
         r = self.chosen_upload()
-        if not r or self.row_colour(r) != "done":
+        if not self.final_note_due(r):
             return
         folder = next((p for p in self.people if (folder_pid(p) or "").upper() == r["pid"].upper()), None)
         who = folder.name if folder else f"{r['name']} {r['pid']}"

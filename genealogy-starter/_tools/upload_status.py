@@ -5,7 +5,12 @@ Usage (from Genealogy/_tools):
   python3 upload_status.py <PID> <log|story|evaluation> uploaded [date]   # uploaded today, or on [date]
   python3 upload_status.py <PID> <log|story|evaluation> rebuilt           # a new version was just made
   python3 upload_status.py <PID> <log|story|evaluation> no                # not uploaded
+  python3 upload_status.py <PID> note uploaded [date]                     # the Final Note was added
 Add --tracker <path> to use another tracker file.
+
+"note" sets the "Final Note" column: the date the Final Note was added in FamilySearch (the
+upload-final-note skill runs it). Once it holds a date, the app hides the Upload Final Note button,
+because the note is added only once.
 
 The columns are "Log uploaded", "Story uploaded" and "Evaluation uploaded" in _AAResearch_Tracker.xlsx
 (added at the right if missing). Values: a date such as "3 Dec 2026" (uploaded), "No",
@@ -20,7 +25,8 @@ import re
 import sys
 from pathlib import Path
 
-COLUMNS = {"log": "Log uploaded", "story": "Story uploaded", "evaluation": "Evaluation uploaded"}
+COLUMNS = {"log": "Log uploaded", "story": "Story uploaded", "evaluation": "Evaluation uploaded",
+           "note": "Final Note"}
 TRACKER = Path(__file__).resolve().parent.parent / "_AAResearch_Tracker.xlsx"
 
 
