@@ -1,6 +1,11 @@
 """cleanup_superseded.py — delete every Superseded folder in the Genealogy folder,
 except Genealogy/_tools/Superseded (old script versions are kept).
 
+With --guides it also deletes the old guide drafts inside _tools/Superseded (and its
+Documents subfolder): earlier copies of the install guide, the Quick Start Guide, the
+GitHub guide and the download guide. Everything else there is kept: tracker and data
+backups, old scripts, SKILL.md copies, the log template and CLAUDE.md.
+
 Works on Mac and Windows. By default the Genealogy
 folder is the one this script sits in (_tools/..), so it cleans whichever copy
 you run it from.
@@ -9,6 +14,8 @@ Usage:
     python3 cleanup_superseded.py              # dry run: list what would be deleted
     python3 cleanup_superseded.py --apply      # delete them
     python3 cleanup_superseded.py --root "E:\\Genealogy" --apply   # another copy
+    python3 cleanup_superseded.py --guides            # dry run, also old guide drafts
+    python3 cleanup_superseded.py --guides --apply    # delete both
 
 On Windows use "py" or "python" in place of "python3".
 """
@@ -18,6 +25,28 @@ import shutil
 import sys
 
 KEEP = os.path.join('_tools', 'Superseded')
+
+# Old guide drafts in _tools/Superseded that --guides deletes (file names start with these).
+GUIDE_PREFIXES = (
+    'how to install and run',
+    'quick start guide',
+    'github push and pull guide',
+    'how to download the familysearch research tool',
+    'how to download the family search research tool',
+)
+GUIDE_EXTS = ('.pdf', '.docx', '.md', '.html')
+
+
+def guide_drafts(keep_dir):
+    """Old guide files in _tools/Superseded and its subfolders."""
+    out = []
+    for dirpath, _dirs, files in os.walk(keep_dir):
+        for f in files:
+            name = f[2:] if f.startswith('._') else f
+            low = name.lower()
+            if low.startswith(GUIDE_PREFIXES) and low.endswith(GUIDE_EXTS):
+                out.append(os.path.join(dirpath, f))
+    return sorted(out)
 
 
 def folder_size(path):
@@ -46,6 +75,8 @@ def main():
     ap.add_argument('--root', default=os.path.dirname(here),
                     help='Genealogy folder to clean (default: the folder above _tools)')
     ap.add_argument('--apply', action='store_true', help='actually delete (default is a dry run)')
+    ap.add_argument('--guides', action='store_true',
+                    help='also delete old guide drafts inside _tools/Superseded')
     args = ap.parse_args()
 
     root = os.path.abspath(args.root)
@@ -65,6 +96,9 @@ def main():
                 if os.path.normcase(full) != keep:
                     found.append(full)
 
+    if args.guides:
+        clean_guides(os.path.join(root, KEEP), root, args.apply)
+
     if not found:
         print(f'No Superseded folders to delete in {root} (kept {KEEP}).')
         return
@@ -83,6 +117,36 @@ def main():
     print(f'\nTotal: {files} files, {human(grand)}. Kept: {KEEP}')
     if not args.apply:
         print('Nothing was deleted. Run again with --apply to delete.')
+
+
+def clean_guides(keep_dir, root, apply):
+    drafts = guide_drafts(keep_dir)
+    if not drafts:
+        print(f'No old guide drafts in {KEEP}.\n')
+        return
+    size = 0
+    for f in drafts:
+        try:
+            size += os.path.getsize(f)
+        except OSError:
+            pass
+    shown = [f for f in drafts if not os.path.basename(f).startswith('._')]
+    print(('Deleting' if apply else 'DRY RUN — would delete')
+          + f' {len(shown)} old guide draft(s) in {KEEP} ({human(size)}):\n')
+    for f in shown:
+        print(f'  {os.path.relpath(f, root)}')
+    if apply:
+        for f in drafts:
+            try:
+                os.remove(f)
+            except OSError as e:
+                print(f'    !! could not delete {os.path.basename(f)}: {e}')
+        sub = os.path.join(keep_dir, 'Documents')
+        if os.path.isdir(sub) and not [x for x in os.listdir(sub) if not x.startswith('._')]:
+            shutil.rmtree(sub, ignore_errors=True)
+    print(f'\nOther files in {KEEP} are kept (backups, old scripts and skills).\n')
+    if not apply:
+        print('Nothing was deleted. Run again with --apply to delete.\n')
 
 
 if __name__ == '__main__':
