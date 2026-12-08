@@ -771,7 +771,7 @@ class App(tk.Tk):
                    ("log", "#B9D7F5", "Blue", "Only the log uploaded"),
                    ("story", "#FFE98A", "Yellow", "Only the story uploaded"))
     # white: no log or story, so the row colour has nothing to follow; the person has a Family Evaluation
-    WHITE_ROW = ("", "white", "White", "Family Evaluations")
+    WHITE_ROW = ("", "white", "White", "No log and no story")
     UP_SHOW = ("Everyone", "Needs uploading (not uploaded)", "Not known (check in FamilySearch)",
                "Everything uploaded")
 
