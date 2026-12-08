@@ -1,6 +1,6 @@
 # fh-research-kit
 
-Family history research skills for Claude. They research one ancestor at a time on the FamilySearch website and other record sites, then produce:
+Genealogy and family history research skills for Claude. They research one ancestor at a time on the FamilySearch website and other record sites, then produce:
 
 - a research log (Word and PDF) with cited sources, evidence ratings and suggested FamilySearch tree fixes
 - a readable life story of the ancestor, with numbered notes
