@@ -838,8 +838,8 @@ class App(tk.Tk):
         for i, (_, colour, _, meaning) in enumerate(self.ROW_COLOURS + (self.WHITE_ROW,)):
             self._swatch(key, colour).grid(row=i // 3, column=2 * (i % 3), padx=(0 if i % 3 == 0 else 24, 6), pady=2)
             ttk.Label(key, text=meaning).grid(row=i // 3, column=2 * (i % 3) + 1, sticky="w", pady=2)
-        ttk.Label(tab, text="✓ uploaded (date): final, never out of date   ✗ not uploaded   ⚠ out of date: a newer Family "
-                            "Evaluation was made after the upload   — no such file, or not known yet: check FamilySearch, then mark it",
+        ttk.Label(tab, text="✓ uploaded (date): final, a later rebuild does not change it   ✗ not uploaded   "
+                            "— no such file, or not known yet: check FamilySearch, then mark it",
                   foreground="gray").pack(anchor="w")
         self.up_rows, self.up_sort = [], ("name", False)
         self.set_up_buttons()
@@ -864,7 +864,7 @@ class App(tk.Tk):
 
     # ----- the Upload Stats tab -----
 
-    STAT_COLS = (("done", "✓ Uploaded"), ("needs", "✗ Not uploaded"), ("old", "⚠ Out of date"),
+    STAT_COLS = (("done", "✓ Uploaded"), ("needs", "✗ Not uploaded"),
                  ("check", "— Not known"), ("none", "No file"))
 
     def _build_stats(self, tab):
@@ -883,13 +883,18 @@ class App(tk.Tk):
             tk.Label(grid, text=t, bg="#E2E6EA", fg="black", font=("TkDefaultFont", 12, "bold"),
                      padx=14, pady=6).grid(row=0, column=c, sticky="nsew", padx=1, pady=1)
         self.stats_cells = {}
-        for r, (kind, name) in enumerate((("log", "Logs"), ("story", "Stories"),
+        # the ✓ Uploaded cell takes the Upload Status row colour: blue for logs, yellow for stories,
+        # green for "Work completed" (log and story both uploaded)
+        colour = {tag: c for tag, c, _, _ in self.ROW_COLOURS}
+        done_bg = {"log": colour["log"], "story": colour["story"], "work": colour["done"]}
+        for r, (kind, name) in enumerate((("log", "Logs"), ("story", "Stories"), ("work", "Work completed"),
                                           ("evaluation", "Family Evaluations")), start=1):
             tk.Label(grid, text=name, bg="#F4F6F8", fg="black", font=("TkDefaultFont", 12, "bold"),
                      padx=14, pady=6, anchor="w").grid(row=r, column=0, sticky="nsew", padx=1, pady=1)
             for c in range(1, len(heads)):
                 v = tk.StringVar()
-                tk.Label(grid, textvariable=v, bg="white", fg="black", font=("TkDefaultFont", 12),
+                bg = done_bg.get(kind, "white") if c == 1 else "white"
+                tk.Label(grid, textvariable=v, bg=bg, fg="black", font=("TkDefaultFont", 12),
                          padx=14, pady=6).grid(row=r, column=c, sticky="nsew", padx=1, pady=1)
                 self.stats_cells[(kind, c)] = v
 
@@ -921,6 +926,12 @@ class App(tk.Tk):
             for c, (k, _) in enumerate(self.STAT_COLS, start=1):
                 self.stats_cells[(kind, c)].set(str(counts[k]))
             self.stats_cells[(kind, len(self.STAT_COLS) + 1)].set(str(len(rows) - counts["none"]))
+        # Work completed: people with both a log and a story, counted as uploaded only when both are
+        both = [r for r in rows if r["states"]["log"][0] != "none" and r["states"]["story"][0] != "none"]
+        for c in range(1, len(self.STAT_COLS) + 1):
+            self.stats_cells[("work", c)].set("")
+        self.stats_cells[("work", 1)].set(str(sum(1 for r in rows if self.row_colour(r) == "done")))
+        self.stats_cells[("work", len(self.STAT_COLS) + 1)].set(str(len(both)))
         for tag, v in self.stats_colours.items():
             v.set(str(sum(1 for r in rows if self.row_colour(r) == tag)))
 
@@ -941,23 +952,13 @@ class App(tk.Tk):
                     pass
         return None
 
-    def _up_state(self, value, has_file, made=None):
-        """(state, text) for one upload cell. made is the date the current file was made, if known;
-        pass it only for a Family Evaluation. A log or story, once uploaded, is final: it is never
-        shown as out of date, however often it is rebuilt (see upload_status.py)."""
+    def _up_state(self, value, has_file):
+        """(state, text) for one upload cell. A log, story or Family Evaluation, once uploaded, is
+        final: it stays uploaded however often it is rebuilt (see upload_status.py)."""
         v = str(value or "").strip()
         if not has_file:
             return "none", "—"
-        if made is None:                       # a log or story: an old "Out of date" counts as uploaded
-            m = re.fullmatch(r"Out of date \(uploaded (.+)\)", v)
-            if m:
-                v = m.group(1) if m.group(1) != "earlier" else "Yes"
-        if v.startswith("Out of date"):
-            return "old", "⚠ " + v
-        up = self._parse_day(v) if re.fullmatch(r"\d{1,2} \w{3} \d{4}", v) else None
-        if up:
-            if made and made > up:
-                return "old", f"⚠ Out of date (uploaded {v})"
+        if re.fullmatch(r"\d{1,2} \w{3} \d{4}", v) and self._parse_day(v):
             return "done", "✓ " + v
         if v == "Yes":
             return "done", "✓ Uploaded"
@@ -997,7 +998,7 @@ class App(tk.Tk):
                     ev_made = datetime.date.fromtimestamp(ev.stat().st_mtime) if ev else None
                     states = {"log": self._up_state(col(r, "Log uploaded"), bool(col(r, "Log file"))),
                               "story": self._up_state(col(r, "Story uploaded"), has_story),
-                              "evaluation": self._up_state(col(r, "Evaluation uploaded"), bool(ev), ev_made)}
+                              "evaluation": self._up_state(col(r, "Evaluation uploaded"), bool(ev))}
                     if ev_made and states["evaluation"][0] in ("check", "needs"):   # made, not on FamilySearch
                         states["evaluation"] = (states["evaluation"][0],
                                                 f"{ev_made.day} {ev_made.strftime('%b %Y')}  Not in FH")
@@ -1037,7 +1038,7 @@ class App(tk.Tk):
             # the row colour and the Show filter follow the log and story only; a Family Evaluation
             # still waiting to be uploaded shows in its own column and the counts, not in the colour
             cst = {r["states"][k][0] for k in ("log", "story")} - {"none"} or st
-            if show == 1 and not cst & {"needs", "old"}:
+            if show == 1 and "needs" not in cst:
                 continue
             if show == 2 and "check" not in cst:
                 continue
@@ -1072,7 +1073,7 @@ class App(tk.Tk):
     def set_up_buttons(self):
         r = self.chosen_upload() if hasattr(self, "up_tree") else None
         for kind, b in getattr(self, "b_mark", {}).items():
-            ok = r and r["states"][kind][0] in ("needs", "old", "check") and r["states"][kind][1] != "? Not in tracker"
+            ok = r and r["states"][kind][0] in ("needs", "check") and r["states"][kind][1] != "? Not in tracker"
             b.state(["!disabled"] if ok and not self.busy else ["disabled"])
         if hasattr(self, "b_mark_open"):
             self.b_mark_open.state(["!disabled"] if r else ["disabled"])
