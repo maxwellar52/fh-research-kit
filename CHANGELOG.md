@@ -3,6 +3,14 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.2 (2026-12-09)
+
+- **Shared RecordSeek records.** RecordSeek can attach one record to everyone named in it (a household, a couple, or a child and parents). The source helper now reads each source's Notes (clicking MORE first), and `match_sources.py` checks whether the person is named in them, so a record filed under a spouse's or parent's name is no longer flagged as the wrong person. The research, build-log, re-run and story skills explain how to cite these records.
+- **Family Evaluations, once uploaded, are final.** Like logs and stories, a rebuilt evaluation keeps its upload date. "Out of date" is gone from `upload_status.py` and the app.
+- **Upload Status tab.** A new "Work completed" row counts people whose log and story are both uploaded. The "✓ Uploaded" counts take the row colours (blue for logs, yellow for stories, green for work completed). New filters: "Everyone I'm related to", "Everyone I'm not related to" and "No log and no story".
+- **The app's People list** stays readable in dark mode.
+- **README:** the first line now says genealogy.
+
 ## v1.1 (2026-12-07)
 
 - **New skill: upload-final-note.** It adds an Alert Note in FamilySearch that points readers to the person's Research Log and Story Memories. It's added once, after both the log and the story are uploaded. `final_note.py` builds the note.
