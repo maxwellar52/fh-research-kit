@@ -674,7 +674,10 @@ class App(tk.Tk):
         ttk.Label(left, text="Or choose a person below.").pack(anchor="w", pady=(4, 4))
         lf = ttk.Frame(left)
         lf.pack(fill="both", expand=True)
-        self.people_lb = tk.Listbox(lf, activestyle="none", exportselection=False)
+        # fixed white background and black text, so the list reads the same in dark mode
+        self.people_lb = tk.Listbox(lf, activestyle="none", exportselection=False, bg="white", fg="black",
+                                    selectbackground="#A9D1F5", selectforeground="black",
+                                    relief="solid", borderwidth=1, highlightthickness=0)
         sb = ttk.Scrollbar(lf, command=self.people_lb.yview)
         self.people_lb.config(yscrollcommand=sb.set)
         self.people_lb.pack(side="left", fill="both", expand=True)
