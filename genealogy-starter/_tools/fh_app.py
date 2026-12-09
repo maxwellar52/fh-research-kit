@@ -773,7 +773,8 @@ class App(tk.Tk):
     # white: no log or story, so the row colour has nothing to follow; the person has a Family Evaluation
     WHITE_ROW = ("", "white", "White", "No log and no story")
     UP_SHOW = ("Everyone", "Needs uploading (not uploaded)", "Not known (check in FamilySearch)",
-               "Everything uploaded")
+               "Everyone I'm related to", "Everyone I'm not related to")
+    NOT_LINE = "XXNot in my line"     # the folder for people who are not direct ancestors
 
     def _build_uploads(self, tab):
         ttk.Label(tab, text="Logs, stories and Family Evaluations uploaded to FamilySearch Memories, from the "
@@ -1007,6 +1008,7 @@ class App(tk.Tk):
                                  or re.match(r"\d{4}-\d{2}-\d{2}", str(logdate))):
                         logdate = f"{made.day} {made.strftime('%b %Y')}"   # the tracker has both styles
                     rows.append({"name": str(col(r, "Name") or ""), "pid": str(pid), "family": family,
+                                 "notline": self.NOT_LINE in folder.replace("\\", "/").split("/"),
                                  "states": states, "logdate": str(logdate or ""),
                                  "final_note": str(col(r, "Final Note") or "").strip(),   # date it was added
                                  "storydate": (lambda d: f"{d.day} {d.strftime('%b %Y')}" if d else "")(
@@ -1017,6 +1019,7 @@ class App(tk.Tk):
             pid = folder_pid(p)
             if pid and pid.upper() not in seen:
                 rows.append({"name": p.name[: -len(pid)].strip(), "pid": pid, "family": p.parent.name,
+                             "notline": p.parent.name == self.NOT_LINE,
                              "states": {k: ("check", "? Not in tracker") for k in ("log", "story", "evaluation")},
                              "logdate": ""})
         return rows
@@ -1042,7 +1045,9 @@ class App(tk.Tk):
                 continue
             if show == 2 and "check" not in cst:
                 continue
-            if show == 3 and (cst - {"done", "none"} or "done" not in cst):
+            if show == 3 and r.get("notline"):        # Everyone I'm related to
+                continue
+            if show == 4 and not r.get("notline"):    # Everyone I'm not related to (the XXNot in my line folder)
                 continue
             if pids and r["pid"].upper() not in pids:
                 continue

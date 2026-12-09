@@ -8,6 +8,10 @@
 // by record ID, not by title. Compare them with the log using match_sources.py.
 // The first ID is the source's own record (its record link, or a RecordSeek source's web link);
 // later IDs are other people in the record or links in the Notes text RecordSeek copies from Ancestry.
+// A source with Notes (RecordSeek sources) also gets "NOTES:" with that text, Notes expanded with MORE.
+// RecordSeek can attach one record to everyone in it (a household, a couple, parents and child), so a
+// record whose "Name" is someone else is still right for this person when the Notes name them
+// (Spouse, Father, Mother, Household Members…). match_sources.py checks this.
 localStorage.__x = String.raw`await new Promise(r=>setTimeout(r,2500));
 const K=u=>{let m; u=String(u).replace(/[).,;]+$/,'');
  if(/ark:\/61903\/4:1/.test(u)) return null;
@@ -36,12 +40,16 @@ const out=[];
 for(const b of btns.slice(0,22)){ b.click(); await new Promise(r=>setTimeout(r,1300));
  const h=[...document.querySelectorAll('h2,h3,div')].find(e=>e.innerText?.trim()==='Source Information');
  let p=h; for(let i=0;i<6&&p;i++){p=p.parentElement; if(p.innerText.length>300) break;}
- const raw=p?p.innerText:''; const us=[...(p?[...p.querySelectorAll('a[href]')].map(a=>a.href):[]), ...(raw.match(/https?:\/\/[^\s"<>]+/g)||[])];
+ const more=p?[...p.querySelectorAll('button')].find(x=>/^(MORE|SHOW MORE)$/i.test(x.innerText.trim())):null;
+ if(more){ more.click(); await new Promise(r=>setTimeout(r,500)); }
+ const raw=p?p.innerText:'';
+ const nm=raw.match(/\nNotes\n(?:EDIT\n)?([\s\S]*?)\n(?:(?:MORE|LESS|SHOW MORE|SHOW LESS)\n)?(?:Reason This Source Is Attached:|Citation Details|$)/);
+ const notes=nm?nm[1].replace(/\|/g,'/').replace(/\s+/g,' ').trim().slice(0,1500):''; const us=[...(p?[...p.querySelectorAll('a[href]')].map(a=>a.href):[]), ...(raw.match(/https?:\/\/[^\s"<>]+/g)||[])];
  const ids=[...new Set(us.map(K).filter(Boolean))];
  let t=raw.replace(/Citation Details[\s\S]*/,'').replace(/Source Date\n[\s\S]*?(Reason This Source Is Attached:)/,'$1').replace(/https?:\S+/g,'').replace(/[?&=]/g,' ');
  const L=t.split('\n').map(x=>x.trim()).filter(x=>x&&!/^(Source Information|VIEW|EDIT|REVIEW ATTACHMENTS|DETACH|Tags|\+ ADD TAG|\+ ADD|DISMISS|VIEW IMAGE|VIEW ORIGINAL DOCUMENT|Check Image Availability|Image Unavailable|No Image Available|No reason provided\.|Reason This Source Is Attached:|Birth|Sex|Name|Death|Burial|Marriage|Christening|Relationships|Residence|Male|Female|UNFINISHED ATTACHMENTS|This source has not been attached to all people found in the record\.)$/.test(x)&&!/person details$|^View on/.test(x));
  const o=[];for(let i=0;i<L.length;i++){if(drop.test(L[i])){i++;continue;}o.push(L[i]);}
- out.push((/Attached by RecordSeek/.test(raw)?'[RecordSeek] ':'')+'TAGS:'+tagsOf(b)+'|'+o.join('|').replace(/Birth Year \(Estimated\)/g,'BYE').replace(/Relationship to Head of Household/g,'Rel').replace(/Event Place/g,'Pl').replace(/Event Date/g,'Dt')+'|IDS:'+(ids.join(',')||'none'));
+ out.push((/Attached by RecordSeek/.test(raw)?'[RecordSeek] ':'')+'TAGS:'+tagsOf(b)+'|'+o.join('|').replace(/Birth Year \(Estimated\)/g,'BYE').replace(/Relationship to Head of Household/g,'Rel').replace(/Event Place/g,'Pl').replace(/Event Date/g,'Dt')+(notes?'|NOTES:'+notes:'')+'|IDS:'+(ids.join(',')||'none'));
 }
 const m=document.querySelector('main'); const pre=document.createElement('pre');
 pre.textContent='VITALS: '+vit+'\nSOURCES('+btns.length+(N&&N!==btns.length?' of '+N+' on the page':'')+'):\n'+out.map((s,i)=>i+') '+s).join('\n');

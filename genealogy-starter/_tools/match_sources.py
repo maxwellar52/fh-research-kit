@@ -19,6 +19,13 @@ Newspapers.com images and clippings, Find a Grave memorials and Findmypast trans
 For each log source, the IDs come from its URL column, citation and notes, so a source whose
 own record is attached with RecordSeek is found even when the titles differ.
 
+Shared records: RecordSeek can attach one record to every person named in it (a household, a
+couple, a child and parents). The helper copies each source's Notes into "NOTES:", and the last
+section of the report says, for each such source, whose record it is and whether the target is
+named in it (as Spouse, Household Member, Father…). A record whose main person is someone else
+is still correct on the target when the target is named in it. --alias "Name" adds another
+name the target is recorded under (a spouse's surname is already included).
+
 --apply changes only log sources that are matched and not already "Y": the column becomes
 "Y" and "Attached (matched by record ID <id>, <date>)" is added to the notes. It never sets a
 source to "N" and never changes a "D" (duplicate of a FamilySearch source); a source with
@@ -90,7 +97,7 @@ def log_keys(row):
     return main, notes
 
 
-def tree_sources(path):
+def tree_sources(path, with_notes=False):
     out = []
     for line in open(path, encoding="utf-8"):
         m = re.match(r"\s*(\d+)\)\s*(.*)", line)
@@ -101,9 +108,74 @@ def tree_sources(path):
         im = re.search(r"\|IDS:(.*)$", body)
         if im and im.group(1).strip() != "none":
             ids = [x.strip() for x in im.group(1).split(",") if x.strip()]
-        title = body.split("|IDS:")[0]
-        out.append((int(m.group(1)), title[:90], ids))
+        nm = re.search(r"\|NOTES:(.*?)\|IDS:", body)
+        notes = nm.group(1) if nm else ""
+        title = body.split("|NOTES:")[0].split("|IDS:")[0]
+        if with_notes:
+            out.append((int(m.group(1)), title[:90], ids, notes))
+        else:
+            out.append((int(m.group(1)), title[:90], ids))
     return out
+
+
+# Shared records. RecordSeek can attach one record to everyone named in it: a 1939 Register or
+# census household, a marriage (bride and groom), a baptism (child and parents). The record's
+# "Name" field (and the source title) is then one person, but the same source is correct on the
+# others. A source is only "the wrong person" when the target is not named in the record at all.
+ROLE_RE = re.compile(
+    r"\b(Name|Spouse|Husband|Wife|Father|Mother|Parents?|Child(?:ren)?|Sons?|Daughters?|"
+    r"Household Members?(?: \(Name\))?|Head|Bride|Groom|Witness(?:es)?|Informant)\b")
+FIELD_END = r"(?=\s(?:Gender|Sex|Marital|Birth|Age|Death|Residence|Race|Relation|Occupation|Spouse|Father|Mother|Household|Line|Schedule|Address|Event|Registration|Baptism|Christening|Marriage|Burial|Record|Title|Description|Volume|Page)\b|$)"
+
+
+def target_names(data, extra):
+    """(given, {surnames}) for the target: the log's surname, a woman's spouse's surname (a married
+    woman appears in records under it) and any --alias surnames."""
+    parts = str(data.get("name", "")).split()
+    given = parts[0] if parts else ""
+    surnames = {parts[-1]} if len(parts) > 1 else set()
+    sex = next((str(r[1]) for r in data.get("identification", []) if str(r[0]).lower() == "sex"), "")
+    for sp in (data.get("spouses", []) or []) if sex.lower().startswith("f") else []:
+        nm = re.sub(r"\(.*", "", str(sp[0] if isinstance(sp, (list, tuple)) else sp)).split()
+        if len(nm) > 1:
+            surnames.add(nm[-1])
+    for a in extra:
+        ap = a.split()
+        if ap:
+            surnames.add(ap[-1])
+            given = given or ap[0]
+    return given, surnames
+
+
+def squash(s):
+    return re.sub(r"[^a-z]", "", s.lower())
+
+
+def find_target(notes, given, surnames):
+    """Where the target is named in the notes: (start index or None, role label or None).
+    Whitespace-insensitive, since notes copied from Ancestry can break a name across lines,
+    and middle names between given name and surname are allowed."""
+    flat = squash(notes)
+    g = squash(given)
+    for sn in surnames:
+        m = re.search(g + r"[a-z]{0,25}?" + squash(sn), flat) if g and sn else None
+        if m:
+            # map back to a position in the spaced text to find the label before the name
+            count, pos = 0, None
+            for i, ch in enumerate(notes):
+                if ch.isalpha():
+                    if count == m.start():
+                        pos = i
+                        break
+                    count += 1
+            roles = [r for r in ROLE_RE.finditer(notes[:pos])] if pos is not None else []
+            return pos, (roles[-1].group(1) if roles else None)
+    return None, None
+
+
+def principal(notes):
+    m = re.match(r"\s*Name\s+(.+?)" + FIELD_END, notes)
+    return m.group(1).strip() if m else None
 
 
 def main():
@@ -119,9 +191,13 @@ def main():
     rest = sys.argv[3:]
     apply = "--apply" in rest
     others = []  # [(label, {id: source number})] for other people in the tree
+    aliases = []  # other names the target is recorded under (--alias "Mary Smith")
     i = 0
     while i < len(rest):
-        if rest[i] == "--other" and i + 2 < len(rest):
+        if rest[i] == "--alias" and i + 1 < len(rest):
+            aliases.append(rest[i + 1])
+            i += 2
+        elif rest[i] == "--other" and i + 2 < len(rest):
             ids = {}
             for n, _, sids in tree_sources(rest[i + 2]):
                 if sids:
@@ -202,6 +278,34 @@ def main():
     for n, title, ids in tree:
         if n not in used:
             print(f"  {n}) {title}  [{', '.join(ids) or 'no record ID'}]")
+
+    # Who is named in each attached record that carries Notes (RecordSeek sources).
+    given, surnames = target_names(data, aliases)
+    noted = [s for s in tree_sources(tpath, with_notes=True) if s[3]]
+    log_by_id = {}
+    for row in data.get("sources", []):
+        for k in log_keys(row)[0]:
+            log_by_id.setdefault(k, row[0])
+    if noted:
+        print(f"\nPEOPLE IN RECORDS WITH NOTES (target: {given} {'/'.join(sorted(surnames))})")
+    elif any("[RecordSeek]" in t for _, t, _ in tree):
+        print("\nNote: RecordSeek sources have no NOTES field. Re-run fs_sources_helper.js (new version) "
+              "so the people named in each record can be checked.")
+    for n, title, ids, notes in noted:
+        s = f"S{log_by_id[ids[0]]} / " if ids and ids[0] in log_by_id else ""
+        tags = re.search(r"TAGS:(\d+)", title)
+        untagged = " Untagged: add a tree action to tag it." if tags and tags.group(1) == "0" else ""
+        who = principal(notes)
+        pos, role = find_target(notes, given, surnames)
+        if pos is None:
+            print(f"  {s}tree {n}): record of {who or 'unknown'}; target NOT named in its Notes: "
+                  f"check by hand (wrong person, or Notes cut short){untagged}  [{', '.join(ids) or 'no record ID'}]")
+        elif role == "Name" or (who and find_target(who, given, surnames)[0] is not None):
+            print(f"  {s}tree {n}): the target's own record ({who}).{untagged}  [{', '.join(ids)}]")
+        else:
+            print(f"  {s}tree {n}): SHARED RECORD: main person {who or 'unknown'}; target named as "
+                  f"{role or 'a person in the record'}. Correctly attached; never detach it as 'wrong person'."
+                  f"{untagged}  [{', '.join(ids)}]")
 
     if apply and changed:
         json.dump(data, open(jpath, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
