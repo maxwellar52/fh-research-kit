@@ -497,6 +497,71 @@ def eval_name(folder, E):
     return f"Family Evaluation_{m[1]} and her children" if m else "Family Evaluation_"
 
 
+# ---------- the record sites for the Research in Claude screen ----------
+# Keep in step with the "Site lists by country" table in _tools/skills/fh-research-sources/SKILL.md.
+
+CZECH_NOTE = "Bohemia, Moravia and Czech Silesia, part of Austria before 1918"
+SITES = [   # (country, [(list name, [(site, address and note)])]); a list name is "" when the country has one list
+    ("United States", [
+        ("records", [("Ancestry", "ancestry.com"), ("American Ancestors", "americanancestors.org"),
+                     ("Fold3", "fold3.com, military")]),
+        ("graves and newspapers", [("Find a Grave", "findagrave.com"), ("Newspapers.com", "newspapers.com"),
+                                   ("Newspaper Archive", "newspaperarchive.com"),
+                                   ("Chronicling America", "loc.gov, free")])]),
+    ("England and Wales", [
+        ("", [("Ancestry", "ancestry.com"), ("Findmypast", "findmypast.co.uk"),
+              ("GRO", "gro.gov.uk, birth and death indexes"), ("Newspapers.com", "newspapers.com, UK papers")])]),
+    ("Scotland", [
+        ("", [("ScotlandsPeople", "scotlandspeople.gov.uk"), ("Findmypast", "findmypast.co.uk"),
+              ("Ancestry", "ancestry.com")])]),
+    ("Ireland", [
+        ("", [("IrishGenealogy.ie", "irishgenealogy.ie, civil and church"),
+              ("Census of Ireland 1901/1911", "nationalarchives.ie"), ("Findmypast", "findmypast.ie"),
+              ("Ancestry", "ancestry.com")])]),
+    ("France", [
+        ("", [("Geneanet", "geneanet.org"), ("Filae", "filae.com")])]),
+    ("Denmark", [
+        ("", [("Danish Family Search", "danishfamilysearch.com"), ("Arkivalieronline", "sa.dk, church books"),
+              ("Geneanet", "geneanet.org")])]),
+    ("Germany", [
+        ("", [("Archion", "archion.de, Protestant church books"),
+              ("Matricula", "matricula-online.eu, Catholic church books, free"),
+              ("CompGen", "compgen.de, local family books and GEDBAS"),
+              ("Ancestry", "ancestry.com, German collections")])]),
+    ("Sweden", [
+        ("", [("ArkivDigital", "arkivdigital.net, church books and household examination rolls"),
+              ("Riksarkivet", "sok.riksarkivet.se, National Archives, census and records, free"),
+              ("Ancestry", "ancestry.com, Swedish church records")])]),
+    ("Czech Republic", [
+        ("Prague, central, west and south Bohemia", [
+            ("Prague City Archives", "katalog.ahmp.cz/pragapublica, Prague parishes"),
+            ("eBadatelna", "ebadatelna.soapraha.cz, Central Bohemia"),
+            ("Porta fontium", "portafontium.eu, West Bohemia"),
+            ("SOA Třeboň", "digi.ceskearchivy.cz, South Bohemia")]),
+        ("north and east Bohemia, Moravia and Silesia", [
+            ("SOA Litoměřice", "digi.soalitomerice.cz, North Bohemia"),
+            ("East Bohemian Archives", "aron.vychodoceskearchivy.cz, Zámrsk"),
+            ("Acta Publica", "actapublica.eu, Moravia"),
+            ("Zemský archiv Opava", "archives.cz, Silesia and north Moravia")])]),
+]
+
+
+def research_request(who, choice):
+    """The one-line request sent to Claude after the Research in Claude screen. choice holds the ticked
+    "countries", the picked "sites" (None = all sites for those countries) and the "others" typed in."""
+    parts = []
+    if choice["countries"]:
+        parts.append("countries: " + ", ".join(choice["countries"]))
+        sites = choice["sites"]
+        parts.append("sites: " + ("all sites for these countries" if sites is None
+                                  else ", ".join(sites) if sites else "none from the lists"))
+    if choice["others"]:
+        parts.append("also search: " + ", ".join(choice["others"]))
+    if not parts:
+        parts.append("FamilySearch only, no other sites")
+    return f"research {who}. Sites chosen in the app, so don't ask again: " + "; ".join(parts)
+
+
 # ---------- the window ----------
 
 class BlueButton(tk.Canvas):
@@ -571,6 +636,147 @@ class TabButton(tk.Canvas):
         self.on = on
         self.itemconfig(self.shape, fill=self.ON if on else self.OFF)
         self.itemconfig(self.label, fill=self.ON_TEXT if on else self.OFF_TEXT)
+
+
+class ResearchChoices(tk.Toplevel):
+    """The screen that opens from Research in Claude: the country and site tick boxes the research skill
+    would otherwise ask for in Claude. self.result stays None when the user cancels."""
+    WRAP = 560
+
+    def __init__(self, parent, name, last=None):
+        super().__init__(parent)
+        self.result = None
+        self.title(f"Research {name}")
+        self.transient(parent)
+        self.resizable(False, False)
+        body = ttk.Frame(self, padding=18)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text=f"Which countries did {name} live in?",
+                  font=("TkDefaultFont", 15, "bold")).pack(anchor="w")
+        ttk.Label(body, text="FamilySearch is always searched. Tick the countries for the other record sites.",
+                  foreground="gray").pack(anchor="w", pady=(2, 10))
+        grid = ttk.Frame(body)
+        grid.pack(anchor="w")
+        last = last or {}
+        self.country_vars = {}
+        for i, (country, _) in enumerate(SITES):
+            v = tk.BooleanVar(value=country in last.get("countries", []))
+            self.country_vars[country] = v
+            ttk.Checkbutton(grid, text=country, variable=v, command=self.show_sites).grid(
+                row=i // 3, column=i % 3, sticky="w", padx=(0, 28), pady=3)
+        ttk.Label(body, text=f"Czech Republic: {CZECH_NOTE}.", foreground="gray").pack(anchor="w", pady=(4, 0))
+        if last:
+            said = "; ".join(x for x in (", ".join(last.get("countries", [])),
+                                         ", ".join(last.get("sites", []))) if x) or "FamilySearch only"
+            ttk.Label(body, text=f"Last time ({last['file']}): {said}", foreground="gray",
+                      wraplength=self.WRAP, justify="left").pack(anchor="w", pady=(6, 0))
+
+        ttk.Separator(body).pack(fill="x", pady=12)
+        self.mode = tk.StringVar(value="all")
+        mrow = ttk.Frame(body)
+        mrow.pack(anchor="w")
+        ttk.Radiobutton(mrow, text="All sites for these countries", variable=self.mode, value="all",
+                        command=self.show_sites).pack(side="left", padx=(0, 28))
+        ttk.Radiobutton(mrow, text="Let me pick sites", variable=self.mode, value="pick",
+                        command=self.show_sites).pack(side="left")
+        self.holder = ttk.Frame(body)          # the site tick boxes, only for "Let me pick sites"
+        self.holder.pack(fill="x")
+        self.site_vars = {}                    # kept while the screen is open, so ticks survive a redraw
+
+        ttk.Label(body, text="Other sites or URLs to search (separate with commas):").pack(anchor="w", pady=(14, 3))
+        self.other_var = tk.StringVar()
+        other = tk.Entry(body, textvariable=self.other_var, width=64, bg="white", fg="black",
+                         insertbackground="black", selectbackground="#A9D1F5", selectforeground="black",
+                         relief="solid", borderwidth=1, highlightthickness=0)
+        other.pack(fill="x", ipady=2)
+
+        btns = ttk.Frame(body)
+        btns.pack(anchor="e", pady=(18, 0))
+        BlueButton(btns, text="Cancel", command=self.cancel).pack(side="left", padx=(0, 10))
+        BlueButton(btns, text="Start", command=self.start).pack(side="left")
+        self.bind("<Escape>", lambda e: self.cancel())
+        self.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.show_sites()
+        self.update_idletasks()                # centre it over the main window
+        x = parent.winfo_rootx() + max(0, (parent.winfo_width() - self.winfo_reqwidth()) // 2)
+        y = parent.winfo_rooty() + max(0, (parent.winfo_height() - self.winfo_reqheight()) // 3)
+        self.geometry(f"+{x}+{y}")
+        self.grab_set()
+        self.focus_set()
+
+    def show_sites(self):
+        for w in self.holder.winfo_children():
+            w.destroy()
+        self.holder.config(height=1)           # an emptied frame keeps its old size unless told otherwise
+        self.unbind_all("<MouseWheel>")
+        if self.mode.get() != "pick":
+            return
+        ticked = [c for c, _ in SITES if self.country_vars[c].get()]
+        if not ticked:
+            ttk.Label(self.holder, text="Tick a country above to see its sites.",
+                      foreground="gray").pack(anchor="w", pady=(10, 0))
+            return
+        bg = ttk.Style().lookup("TFrame", "background") or self.cget("bg")
+        canvas = tk.Canvas(self.holder, bg=bg, highlightthickness=0, borderwidth=0)
+        inner = ttk.Frame(canvas)
+        canvas.create_window(0, 0, window=inner, anchor="nw")
+        bold = ("TkDefaultFont", 13, "bold")
+        for country, lists in SITES:
+            if country not in ticked:
+                continue
+            for title, sites in lists:
+                ttk.Label(inner, text=country + (f": {title}" if title else ""), font=bold).pack(
+                    anchor="w", pady=(10, 2))
+                for site, addr in sites:
+                    v = self.site_vars.setdefault((country, title, site), tk.BooleanVar(value=False))
+                    row = ttk.Frame(inner)
+                    row.pack(anchor="w", padx=(12, 0))
+                    ttk.Checkbutton(row, text=site, variable=v).pack(side="left")
+                    ttk.Label(row, text=addr, foreground="gray").pack(side="left", padx=(6, 0))
+        inner.update_idletasks()
+        w, h = inner.winfo_reqwidth(), inner.winfo_reqheight()
+        shown = min(h, 320)
+        canvas.config(width=w, height=shown, scrollregion=(0, 0, w, h))
+        canvas.pack(side="left", fill="x", expand=True)
+        if h > shown:                          # a long list scrolls, so the buttons stay on the screen
+            sb = ttk.Scrollbar(self.holder, command=canvas.yview)
+            canvas.config(yscrollcommand=sb.set)
+            sb.pack(side="right", fill="y")
+            step = 1 if sys.platform == "darwin" else 120
+            canvas.bind_all("<MouseWheel>", lambda e: canvas.yview_scroll(int(-e.delta / step), "units"))
+
+    def start(self):
+        countries = [c for c, _ in SITES if self.country_vars[c].get()]
+        others = [x.strip() for x in self.other_var.get().split(",") if x.strip()]
+        sites = None                           # None = all sites for the ticked countries
+        if self.mode.get() == "pick" and countries:
+            sites = []
+            for country, lists in SITES:
+                for title, ss in lists:
+                    for site, addr in ss:
+                        v = self.site_vars.get((country, title, site))
+                        label = f"{site} ({addr.split(',')[0]})"
+                        if country in countries and v is not None and v.get() and label not in sites:
+                            sites.append(label)
+            if not sites and not others:
+                messagebox.showinfo(APP, "Tick at least one site, or choose All sites for these countries.",
+                                    parent=self)
+                return
+        if not countries and not others and not messagebox.askyesno(
+                APP, "No countries are ticked and no other sites are typed in.\n\nSearch FamilySearch only?",
+                parent=self):
+            return
+        self.result = {"countries": countries, "sites": sites, "others": others}
+        self.close()
+
+    def cancel(self):
+        self.result = None
+        self.close()
+
+    def close(self):
+        self.unbind_all("<MouseWheel>")
+        self.grab_release()
+        self.destroy()
 
 
 class App(tk.Tk):
@@ -1274,8 +1480,32 @@ class App(tk.Tk):
             return
         if "://" in text or "www." in text:   # a pasted FamilySearch link: keep the name, use the PID
             text = " ".join([w for w in text.split() if "://" not in w and "www." not in w] + sorted(pids))
-        self.send_request(f"research {text}")
+        # the countries and sites are chosen here, so Claude doesn't have to ask
+        name = " ".join(w for w in text.split() if w.upper() not in pids) or text
+        screen = ResearchChoices(self, name, self.last_choices(pids))
+        self.wait_window(screen)
+        if screen.result is None:              # Cancel: nothing is sent, and the name stays in the box
+            self.status_var.set("Research cancelled. Nothing was sent to Claude.")
+            return
+        self.send_request(research_request(text, screen.result))
         self.research_var.set("")
+
+    def last_choices(self, pids):
+        """The countries and sites chosen at the person's last research, from their newest data file."""
+        for folder in self.people:
+            if folder_pid(folder) in pids:
+                found = sorted(visible((folder / "json_data").glob("data_*.json")),
+                               key=lambda p: p.stat().st_mtime, reverse=True)
+                for f in found:
+                    try:
+                        d = json.loads(f.read_text(encoding="utf-8"))
+                    except Exception:
+                        continue
+                    if "countries_selected" in d or "sites_selected" in d:
+                        return {"countries": list(d.get("countries_selected") or []),
+                                "sites": list(d.get("sites_selected") or []), "file": f.name}
+                return None
+        return None
 
     def ask_claude(self, what):
         """Send a request about the person chosen in the list: rerun, write the story, evaluate the family,
