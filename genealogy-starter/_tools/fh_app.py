@@ -664,7 +664,11 @@ class ResearchChoices(tk.Toplevel):
             self.country_vars[country] = v
             ttk.Checkbutton(grid, text=country, variable=v, command=self.show_sites).grid(
                 row=i // 3, column=i % 3, sticky="w", padx=(0, 28), pady=3)
-        ttk.Label(body, text=f"Czech Republic: {CZECH_NOTE}.", foreground="gray").pack(anchor="w", pady=(4, 0))
+        # once a country is ticked: a blank line, "Web sites to search", then the ticked countries' websites
+        self.web_box = ttk.Frame(body)
+        self.web_box.pack(fill="x")
+        self.web_head = ttk.Label(self.web_box, text="Web sites to search")
+        self.site_list = ttk.Label(self.web_box, foreground="gray", wraplength=self.WRAP, justify="left")
         if last:
             said = "; ".join(x for x in (", ".join(last.get("countries", [])),
                                          ", ".join(last.get("sites", []))) if x) or "FamilySearch only"
@@ -704,7 +708,31 @@ class ResearchChoices(tk.Toplevel):
         self.grab_set()
         self.focus_set()
 
+    def list_sites(self):
+        """Under the countries: the websites of the ticked countries as one list, each website once
+        (ancestry.com, for one, is on several countries' lists)."""
+        webs = []
+        for country, lists in SITES:
+            if self.country_vars[country].get():
+                for _, sites in lists:
+                    for _, addr in sites:
+                        web = addr.split(",")[0]
+                        if web not in webs:
+                            webs.append(web)
+        self.web_head.pack_forget()
+        self.site_list.pack_forget()
+        self.web_box.config(height=1)          # nothing ticked: no heading and no list
+        if not webs:
+            return
+        text = ", ".join(webs)
+        if self.country_vars["Czech Republic"].get():
+            text += f"\nCzech Republic: {CZECH_NOTE}."
+        self.site_list.config(text=text)
+        self.web_head.pack(anchor="w", pady=(18, 2))
+        self.site_list.pack(anchor="w")
+
     def show_sites(self):
+        self.list_sites()
         for w in self.holder.winfo_children():
             w.destroy()
         self.holder.config(height=1)           # an emptied frame keeps its old size unless told otherwise
@@ -713,8 +741,6 @@ class ResearchChoices(tk.Toplevel):
             return
         ticked = [c for c, _ in SITES if self.country_vars[c].get()]
         if not ticked:
-            ttk.Label(self.holder, text="Tick a country above to see its sites.",
-                      foreground="gray").pack(anchor="w", pady=(10, 0))
             return
         bg = ttk.Style().lookup("TFrame", "background") or self.cget("bg")
         canvas = tk.Canvas(self.holder, bg=bg, highlightthickness=0, borderwidth=0)
@@ -735,7 +761,9 @@ class ResearchChoices(tk.Toplevel):
                     ttk.Label(row, text=addr, foreground="gray").pack(side="left", padx=(6, 0))
         inner.update_idletasks()
         w, h = inner.winfo_reqwidth(), inner.winfo_reqheight()
-        shown = min(h, 320)
+        self.update_idletasks()                # the rest of the screen, so the whole screen fits the display
+        room = self.winfo_screenheight() - 140 - self.winfo_reqheight()
+        shown = min(h, max(150, min(320, room)))
         canvas.config(width=w, height=shown, scrollregion=(0, 0, w, h))
         canvas.pack(side="left", fill="x", expand=True)
         if h > shown:                          # a long list scrolls, so the buttons stay on the screen
