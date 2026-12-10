@@ -19,6 +19,12 @@ Newspapers.com images and clippings, Find a Grave memorials and Findmypast trans
 For each log source, the IDs come from its URL column, citation and notes, so a source whose
 own record is attached with RecordSeek is found even when the titles differ.
 
+Shared FamilySearch records: a FamilySearch indexed record (a marriage index with both partners,
+a census household) holds every person in it, so attaching it from one person's entry attaches it
+to the others too. On the target it may open at the spouse's entry (e.g. the wife's half of a
+marriage index). A log source whose own ark is one of the other people in an attached FamilySearch
+source counts as attached (Y); it is never "the wrong entry".
+
 Shared records: RecordSeek can attach one record to every person named in it (a household, a
 couple, a child and parents). The helper copies each source's Notes into "NOTES:", and the last
 section of the report says, for each such source, whose record it is and whether the target is
@@ -217,10 +223,17 @@ def main():
     # people in a FamilySearch record (household, spouse, parents), or links inside the page
     # text RecordSeek copies from Ancestry into the source's Notes. Those are reported for
     # checking but never applied.
-    tree_ids, other_ids = {}, {}
+    # Exception: in a FamilySearch source (first ID fs:), the later fs: IDs are the other people
+    # in the same indexed record (the spouse in a marriage index, the household in a census). A
+    # FamilySearch record holds all of them, so attaching it from one person's entry attaches it
+    # to the others too: the source opens at that person's entry but is the same record. These
+    # count as attached (shared_fs), never as a wrong attachment.
+    tree_ids, other_ids, shared_fs = {}, {}, {}
     for n, title, ids in tree:
         for i, k in enumerate(ids):
             (tree_ids if i == 0 else other_ids).setdefault(k, n)
+            if i > 0 and ids[0].startswith("fs:") and k.startswith("fs:"):
+                shared_fs.setdefault(k, (n, ids[0]))
 
     today = date.today().strftime("%-d %b %Y") if sys.platform != "win32" else date.today().strftime("%#d %b %Y")
     used = set()
@@ -237,6 +250,20 @@ def main():
             if hit:
                 used.add(tree_ids[hit])
             print(f"  S{row[0]}: duplicate ({was}), left as D" + (f"; its own record {hit} is also attached" if hit else "") + f"  [{', '.join(keys) or 'no record ID'}]")
+            continue
+        shared = next((k for k in main_keys if k in shared_fs), None) if not hit else None
+        if shared:
+            n, entry = shared_fs[shared]
+            used.add(n)
+            state = f"attached as a shared FamilySearch record (tree source {n}) opens at {entry}, another person's entry in the same record"
+            if apply and not was.upper().startswith("Y"):
+                row[3] = "Y"
+                note = (f"Attached: shared FamilySearch record. The tree source opens at {entry}, the other "
+                        f"person's entry in the same record, which also holds {shared}; correct for both ({today}).")
+                row[5] = (str(row[5]).rstrip() + " " + note).strip() if len(row) > 5 else note
+                changed += 1
+                state += " -> set to Y"
+            print(f"  S{row[0]}: {state}  [{', '.join(keys)}]")
             continue
         if not hit and other_hit:
             print(f"  S{row[0]}: ID {other_hit} appears in attached source {other_ids[other_hit]}) only as a second link (another person in the record, or a link in its notes): check by hand  [{', '.join(keys)}]")

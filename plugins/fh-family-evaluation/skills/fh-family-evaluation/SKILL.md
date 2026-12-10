@@ -65,7 +65,7 @@ For every child, ask these questions:
 - **Mother's age.** Was the mother between about 15 and 50 at the birth? A child born to a mother of 47 or more, living with an unmarried older daughter, is often a grandchild.
 - **Duplicates.** Two children with the same name: is one a duplicate (same baptism, no other records), or a namesake born after an earlier child died (check the burial)?
 - **Mixed families.** Does any child have two sets of parents, or sources from another place, another spouse or another family (different birthplaces, different parents' names)? Check the merge history ("Latest Changes") for recent merges.
-- **Wrong attachments.** Index lines with a different surname or spouse (for example a marriage index naming another spouse) are often attached by mistake.
+- **Wrong attachments.** Index lines with a different surname or spouse (for example a marriage index naming another spouse) are often attached by mistake. But a FamilySearch record that names both the person and their own spouse (or household) is one shared record: on the husband it may open at the wife's entry, and it is correctly attached to both. Never call that a wrong attachment.
 - **Places.** Does the birth place match the census birthplace and the GRO district?
 
 Give each child one verdict: **Proven child**, **Probable child**, **Possible child**, **Duplicate of #n**, **Grandchild**, **Belongs to another family**, or **Unsourced**.

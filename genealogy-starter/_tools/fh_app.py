@@ -855,14 +855,6 @@ class App(tk.Tk):
         self.tab_bar.pack(side="left", padx=(110, 0))
         ttk.Separator(self).pack(fill="x", padx=8, pady=(4, 2))
 
-        top = ttk.Frame(self)
-        top.pack(fill="x", **pad)
-        ttk.Label(top, text="Genealogy folder:").pack(side="left")
-        self.gen_var = tk.StringVar(value="(not chosen)")
-        ttk.Label(top, textvariable=self.gen_var).pack(side="left", padx=6)   # same colour as the name
-        BlueButton(top, text="Refresh", command=self.refresh).pack(side="right")
-        BlueButton(top, text="Change…", command=self.choose_gen).pack(side="right", padx=4)
-
         self.status_var = tk.StringVar(value="Ready.")
         ttk.Label(self, textvariable=self.status_var, relief="sunken", anchor="w").pack(fill="x", side="bottom")
 
@@ -887,6 +879,16 @@ class App(tk.Tk):
         self.nb.bind("<<NotebookTabChanged>>", lambda e: self.tab_changed())
         self._build_uploads(self.up_tab)
         self._build_stats(self.stats_tab)
+
+        # the Genealogy folder row is on the Builder tab only; Upload Status and Upload Stats read
+        # the tracker again whenever they are shown or the app comes back to the front
+        top = ttk.Frame(builder)
+        top.pack(fill="x", pady=(2, 2))
+        ttk.Label(top, text="Genealogy folder:").pack(side="left")
+        self.gen_var = tk.StringVar(value="(not chosen)")
+        ttk.Label(top, textvariable=self.gen_var).pack(side="left", padx=6)   # same colour as the name
+        BlueButton(top, text="Refresh", command=self.refresh).pack(side="right")
+        BlueButton(top, text="Change…", command=self.choose_gen).pack(side="right", padx=4)
 
         panes = ttk.PanedWindow(builder, orient="horizontal")
         panes.pack(fill="both", expand=True, pady=(4, 0))
@@ -1027,9 +1029,13 @@ class App(tk.Tk):
         ttk.Label(bar, text="Find:").pack(side="left")
         self.up_find = tk.StringVar()
         self.up_find.trace_add("write", lambda *_: self.fill_uploads())
-        tk.Entry(bar, textvariable=self.up_find, width=18, bg="white", fg="black", insertbackground="black",
-                 relief="solid", borderwidth=1, highlightthickness=0).pack(side="left", padx=(6, 10), ipady=2)
-        BlueButton(bar, text="Refresh", command=self.fill_uploads).pack(side="right")
+        self.up_find_entry = tk.Entry(bar, textvariable=self.up_find, width=18, bg="white", fg="black",
+                                      insertbackground="black", relief="solid", borderwidth=1, highlightthickness=0)
+        self.up_find_entry.pack(side="left", padx=(6, 4), ipady=2)
+        self.up_find_entry.bind("<Escape>", lambda e: self.clear_up_find())
+        BlueButton(bar, text="Clear", command=self.clear_up_find).pack(side="left", padx=(0, 10))
+        # the same Refresh as on the Builder tab: reads the folder and tracker again, keeps Find and Show
+        BlueButton(bar, text="Refresh", command=self.refresh).pack(side="right")
 
         tf = ttk.Frame(tab)
         tf.pack(fill="both", expand=True)
@@ -1106,9 +1112,12 @@ class App(tk.Tk):
                  ("check", "— Not known"), ("none", "No file"))
 
     def _build_stats(self, tab):
-        ttk.Label(tab, text="Upload Stats", font=("TkDefaultFont", 16, "bold")).pack(anchor="w")
+        head = ttk.Frame(tab)
+        head.pack(fill="x")
+        ttk.Label(head, text="Upload Stats", font=("TkDefaultFont", 16, "bold")).pack(side="left")
+        BlueButton(head, text="Refresh", command=self.refresh).pack(side="right")
         ttk.Label(tab, text="Everyone in the tracker and every person folder, whatever the Upload Status tab is "
-                            "showing. Updated each time this tab is opened.", foreground="gray").pack(anchor="w")
+                            "showing. Updated each time this tab is opened, or with Refresh.", foreground="gray").pack(anchor="w")
         self.stats_people = tk.StringVar()
         ttk.Label(tab, textvariable=self.stats_people, font=("TkDefaultFont", 13)).pack(anchor="w", pady=(10, 4))
 
@@ -1603,6 +1612,8 @@ class App(tk.Tk):
         # when the window comes back to the front, show any person Claude has added meanwhile
         if (event is not None and event.widget is not self) or not self.gen or self.busy:
             return
+        if self.nb.select() in (str(self.up_tab), str(self.stats_tab)):
+            self.fill_uploads()                    # show upload dates Claude added to the tracker meanwhile
         if [p.name for p in find_people(self.gen)] != [p.name for p in self.people]:
             self.refresh()
         elif self.folder and self.folder.is_dir():
@@ -1615,6 +1626,11 @@ class App(tk.Tk):
     def clear_find(self):
         self.find_var.set("")
         self.find_entry.focus_set()
+
+    def clear_up_find(self):
+        """Empty the Upload Status Find box (Clear button or Escape); the list shows everyone again."""
+        self.up_find.set("")                     # this refills the list, keeping the chosen person
+        self.up_find_entry.focus_set()
 
     def fill_people(self):
         pids, words = search_terms(self.find_var.get())
