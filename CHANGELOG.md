@@ -3,6 +3,12 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.3 (2026-12-09)
+
+- **Research in Claude screen in the app.** Tick the countries to search and the app shows one combined "Web sites to search" list for them. You can untick sites or add your own. The `fh-research-sources` skill then uses those choices and doesn't ask about countries or sites again.
+- **Shared FamilySearch records.** A FamilySearch indexed record that names more than one person (a marriage index with both partners, a census or 1939 household, a baptism with child and parents) is one record. When it's attached from one person's entry, it counts as attached for everyone in it. `match_sources.py` now marks these as attached instead of flagging the wrong entry. The research, build-log, family-evaluation and re-run skills now cite these records correctly and never suggest detaching them.
+- **Guides.** The install guide and Quick Start Guide are updated.
+
 ## v1.2 (2026-12-09)
 
 - **Shared RecordSeek records.** RecordSeek can attach one record to everyone named in it (a household, a couple, or a child and parents). The source helper now reads each source's Notes (clicking MORE first), and `match_sources.py` checks whether the person is named in them, so a record filed under a spouse's or parent's name is no longer flagged as the wrong person. The research, build-log, re-run and story skills explain how to cite these records.
