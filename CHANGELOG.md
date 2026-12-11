@@ -3,6 +3,15 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.4 (2026-12-11)
+
+- **Australia added to the research sites.** Australia now has nationwide lists (Trove, Ryerson Index, Findmypast Australia, Ancestry), war and immigration lists (National Archives of Australia, Australian War Memorial), and a page in the app for choosing which states' and territories' records to search. The `fh-research-sources` skill searches only the states you pick.
+- **Countries in alphabetical order** on the app's Research in Claude screen.
+- **The app chooses the person you sent to Claude.** After Research in Claude, the Builder selects that person as soon as Claude makes their folder.
+- **Stories only when you ask.** `fh-write-story` no longer asks Yes/No at the end of a log build. You write a story from the app's Write Story button, or by asking for it, after you've reviewed the log.
+- **Name check on re-runs.** If FamilySearch now gives the person a different name, `rerun-ancestor-log` asks before renaming their folder, files, tracker row and People lists.
+- **Log builds** fall back to the sample log if the blank template fails, and never save to a Windows computer's own folders.
+
 ## v1.3 (2026-12-09)
 
 - **Research in Claude screen in the app.** Tick the countries to search and the app shows one combined "Web sites to search" list for them. You can untick sites or add your own. The `fh-research-sources` skill then uses those choices and doesn't ask about countries or sites again.
