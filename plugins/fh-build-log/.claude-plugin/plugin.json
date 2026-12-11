@@ -1,5 +1,5 @@
 {
   "name": "fh-build-log",
   "description": "Build or rebuild an ancestor's research log (Word and PDF) from their saved data JSON in Claude Code, update the tracker and supersede older versions. Use for \"build the log\".",
-  "version": "1.0.14"
+  "version": "1.0.15"
 }

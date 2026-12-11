@@ -1,21 +1,15 @@
 ---
 name: "fh-write-story"
-description: "Write an ancestor's life story from their data JSON, build it with story.py and make the People in this story list. Use only after the user says yes to the story."
+description: "Write an ancestor's life story from their data JSON, build it with story.py and make the People in this story list. Use only when the user asks for the story (the app's Write Story button or write the story for a person)."
 ---
 
 # Family history: write the Ancestor Story
 
 > **Setup:** `<Researcher Name>` means the `researcher_name` in `genealogy_config.json` in the root of your Genealogy folder. Never tag, name or list that person in stories or People lists.
 
-Run this only after the research log is built and the user has answered the Yes/No question. Work from the data JSON file. Do not do new genealogical research.
+Run this only when the user asks for the story: the app's Write Story button, or "write the story for <Full Name>". It is never offered or started at the end of research or a log build; the user writes stories after reviewing the log, fixing FamilySearch and re-running the research. The research log must already be built. Work from the data JSON file. Do not do new genealogical research.
 
-## If the user says no
-
-- Leave "Story date" empty in _AAResearch_Tracker.xlsx.
-- Add "Story declined <date>" to the `notes` in the data JSON, then rebuild the log with refill.py and topdf.py (commands in fh-build-log) so the note shows. A log built minutes ago in this session needs no Superseded copy.
-- If no answer is given (for example in an unattended run), enter "Awaiting answer" in the tracker's "Story date", do not add the declined note, and say it is waiting.
-
-## If the user says yes
+## Writing the story
 
 1. Write the story from json_data/data_<Full Name>.json. Add a "story" section to the JSON. Brief web searches are allowed only for general historical context, such as what an occupation involved. Each one must be cited in a footnote.
 2. Use chronological order: origins and parents; birth and childhood; marriage(s); children; occupations and residences; migrations; military service; later life; death and burial.

@@ -51,6 +51,6 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
 
 ## Finish
 
-Tell the user the log is built and the tracker is updated (the log is recorded on the person's row). Don't offer to upload the log to FamilySearch Memories: the user uploads logs from the app. Add "Log not uploaded" to the tracker Status, and run `python3 upload_status.py <PID> log rebuilt`. Use the upload-log-memory skill only if the user asks for it. Then ask, and wait for the answer:
+Tell the user the log is built and the tracker is updated (the log is recorded on the person's row). Don't offer to upload the log to FamilySearch Memories: the user uploads logs from the app. Add "Log not uploaded" to the tracker Status, and run `python3 upload_status.py <PID> log rebuilt`. Use the upload-log-memory skill only if the user asks for it.
 
-"Write the Ancestor Story for <Full Name> now? (Yes / No)". If the user says no, use the fh-write-story skill's No steps.
+Stop there. Do not ask whether to write the story, and do not offer it: the user reviews the log, fixes FamilySearch and re-runs the research first, then starts the story personally (the app's Write Story button, or "write the story for <Full Name>"). Leave "Story date" empty in the tracker and add no story note to the log.

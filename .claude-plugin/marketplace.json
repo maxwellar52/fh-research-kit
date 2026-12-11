@@ -20,7 +20,7 @@
     {
       "name": "fh-write-story",
       "source": "./plugins/fh-write-story",
-      "description": "Write an ancestor's life story from their data JSON, build it with story.py and make the People in this story list. Use only after the user says yes to the story."
+      "description": "Write an ancestor's life story from their data JSON, build it with story.py and make the People in this story list. Use only when the user asks for the story (the app's Write Story button or write the story for a person)."
     },
     {
       "name": "rerun-ancestor-log",

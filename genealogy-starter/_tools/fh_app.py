@@ -23,6 +23,7 @@ import sys
 import tempfile
 import threading
 import traceback
+import webbrowser
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
@@ -501,6 +502,9 @@ def eval_name(folder, E):
 # Keep in step with the "Site lists by country" table in _tools/skills/fh-research-sources/SKILL.md.
 
 CZECH_NOTE = "Bohemia, Moravia and Czech Silesia, part of Austria before 1918"
+AU_FOOTNOTE = ("* Queensland was originally part of New South Wales. Some states also have church records "
+               "predating civil registration.")
+AU_STATES = "states and territories"   # Australia's list that is ticked on its own page (AustraliaStates)
 SITES = [   # (country, [(list name, [(site, address and note)])]); a list name is "" when the country has one list
     ("United States", [
         ("records", [("Ancestry", "ancestry.com"), ("American Ancestors", "americanancestors.org"),
@@ -543,18 +547,44 @@ SITES = [   # (country, [(list name, [(site, address and note)])]); a list name 
             ("East Bohemian Archives", "aron.vychodoceskearchivy.cz, Zámrsk"),
             ("Acta Publica", "actapublica.eu, Moravia"),
             ("Zemský archiv Opava", "archives.cz, Silesia and north Moravia")])]),
+    ("Australia", [
+        ("nationwide", [
+            ("Trove", "trove.nla.gov.au, newspapers and gazettes, free"),
+            ("Ryerson Index", "ryersonindex.org, death notices and funerals, free"),
+            ("Findmypast Australia", "findmypast.com.au"),
+            ("Ancestry", "ancestry.com.au, BDM indexes, electoral rolls, passenger lists")]),
+        ("war and immigration", [
+            ("National Archives of Australia", "recordsearch.naa.gov.au, service and immigration files, free"),
+            ("Australian War Memorial", "awm.gov.au, rolls of honour and service, free")]),
+        # the state and territory lists are ticked on the Australia page, which opens when Australia is ticked
+        (AU_STATES, [
+            ("New South Wales (NSW)", "nsw.gov.au/family-and-relationships/family-history-search, from 1856"),
+            ("Victoria (VIC)", "bdm.vic.gov.au/research-and-family-history/search-your-family-history, from 1853"),
+            ("Queensland (QLD)", "familyhistory.bdm.qld.gov.au, from 1856*"),
+            ("Western Australia (WA)",
+             "wa.gov.au/organisation/department-of-justice/the-registry-of-births-deaths-and-marriages, from 1841"),
+            ("South Australia (SA)", "genealogysa.org.au, from 1842"),
+            ("Tasmania (TAS)", "libraries.tas.gov.au, from 1838"),
+            ("Northern Territory (NT)", "nt.gov.au/law/bdm/search-births-deaths-and-marriages-records, from 1870"),
+            ("Australian Capital Territory (ACT)", "accesscanberra.act.gov.au, from 1930")])]),
 ]
+SITES.sort(key=lambda c: c[0])   # the countries are shown in alphabetical order
 
 
 def research_request(who, choice):
     """The one-line request sent to Claude after the Research in Claude screen. choice holds the ticked
-    "countries", the picked "sites" (None = all sites for those countries) and the "others" typed in."""
+    "countries", the picked "sites" (None = all sites for those countries), the "others" typed in and,
+    when Australia is ticked, the "au_states" sites ticked on the Australia page."""
     parts = []
+    au = choice.get("au_states")
     if choice["countries"]:
         parts.append("countries: " + ", ".join(choice["countries"]))
         sites = choice["sites"]
-        parts.append("sites: " + ("all sites for these countries" if sites is None
-                                  else ", ".join(sites) if sites else "none from the lists"))
+        every = "all sites for these countries" + (", but for Australia's states and territories only those "
+                                                    "named next" if au is not None else "")
+        parts.append("sites: " + (every if sites is None else ", ".join(sites) if sites else "none from the lists"))
+    if au is not None:
+        parts.append("Australian states and territories: " + (", ".join(au) if au else "none (nationwide sites only)"))
     if choice["others"]:
         parts.append("also search: " + ", ".join(choice["others"]))
     if not parts:
@@ -638,6 +668,83 @@ class TabButton(tk.Canvas):
         self.itemconfig(self.label, fill=self.ON_TEXT if on else self.OFF_TEXT)
 
 
+def site_label(site, addr):
+    """How a site is named in the request to Claude: "Trove (trove.nla.gov.au)"."""
+    return f"{site} ({addr.split(',')[0]})"
+
+
+def au_state_sites():
+    """Australia's state and territory sites: [(state, address and "from <year>")]."""
+    return next(ss for c, lists in SITES if c == "Australia" for t, ss in lists if t == AU_STATES)
+
+
+class AustraliaStates(tk.Toplevel):
+    """The page that opens when Australia is ticked: one tick box per state or territory, with the year its
+    civil registration began and its family history website. Done goes back to the Research screen with the
+    ticks in self.result (a set of state names); Cancel leaves self.result None."""
+
+    def __init__(self, parent, name, ticked):
+        super().__init__(parent)
+        self.result = None
+        self.title("Australia")
+        self.transient(parent)
+        self.resizable(False, False)
+        body = ttk.Frame(self, padding=18)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text=f"Which Australian states or territories did {name} live in?",
+                  font=("TkDefaultFont", 15, "bold")).pack(anchor="w")
+        ttk.Label(body, text="The nationwide sites (Trove, Ryerson Index and the others) are on the Research "
+                             "screen. Tick the states here to search their family history sites as well.",
+                  foreground="gray", wraplength=640, justify="left").pack(anchor="w", pady=(2, 12))
+        grid = ttk.Frame(body)
+        grid.pack(anchor="w")
+        bold = ("TkDefaultFont", 13, "bold")
+        for col, head in enumerate(("State or territory", "Civil registration began", "Research website")):
+            ttk.Label(grid, text=head, font=bold).grid(row=0, column=col, sticky="w", padx=(0, 24), pady=(0, 4))
+        self.vars = {}
+        for r, (state, addr) in enumerate(au_state_sites(), start=1):
+            web, year = (x.strip() for x in addr.split(",", 1))
+            v = tk.BooleanVar(value=state in ticked)
+            self.vars[state] = v
+            ttk.Checkbutton(grid, text=state, variable=v).grid(row=r, column=0, sticky="w", padx=(0, 24), pady=2)
+            ttk.Label(grid, text=year.replace("from ", "")).grid(row=r, column=1, sticky="w", padx=(0, 24))
+            link = ttk.Label(grid, text=web.split("/")[0], foreground="#1A5FB4", cursor="hand2")
+            link.grid(row=r, column=2, sticky="w")
+            link.bind("<Button-1>", lambda e, u=web: webbrowser.open("https://" + u))
+        ttk.Label(body, text=AU_FOOTNOTE, foreground="gray", wraplength=640, justify="left").pack(
+            anchor="w", pady=(10, 0))
+        ttk.Label(body, text="Click a website to open it in your browser.", foreground="gray").pack(
+            anchor="w", pady=(4, 0))
+        btns = ttk.Frame(body)
+        btns.pack(anchor="e", pady=(18, 0))
+        BlueButton(btns, text="Cancel", command=self.cancel).pack(side="left", padx=(0, 10))
+        BlueButton(btns, text="Done", command=self.done).pack(side="left")
+        self.bind("<Escape>", lambda e: self.cancel())
+        self.bind("<Return>", lambda e: self.done())
+        self.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.update_idletasks()                # over the Research screen
+        x = parent.winfo_rootx() + max(0, (parent.winfo_width() - self.winfo_reqwidth()) // 2)
+        y = parent.winfo_rooty() + 40
+        self.geometry(f"+{x}+{y}")
+        self.grab_set()
+        self.focus_set()
+
+    def done(self):
+        self.result = {s for s, v in self.vars.items() if v.get()}
+        self.close()
+
+    def cancel(self):
+        self.result = None
+        self.close()
+
+    def close(self):
+        self.grab_release()
+        parent = self.master
+        self.destroy()
+        parent.grab_set()                      # the Research screen takes the clicks again
+        parent.focus_set()
+
+
 class ResearchChoices(tk.Toplevel):
     """The screen that opens from Research in Claude: the country and site tick boxes the research skill
     would otherwise ask for in Claude. self.result stays None when the user cancels."""
@@ -658,12 +765,22 @@ class ResearchChoices(tk.Toplevel):
         grid = ttk.Frame(body)
         grid.pack(anchor="w")
         last = last or {}
+        self.name = name
         self.country_vars = {}
         for i, (country, _) in enumerate(SITES):
             v = tk.BooleanVar(value=country in last.get("countries", []))
             self.country_vars[country] = v
-            ttk.Checkbutton(grid, text=country, variable=v, command=self.show_sites).grid(
+            cmd = self.australia_clicked if country == "Australia" else self.show_sites
+            ttk.Checkbutton(grid, text=country, variable=v, command=cmd).grid(
                 row=i // 3, column=i % 3, sticky="w", padx=(0, 28), pady=3)
+        # Australia's states: ticked on the Australia page; last time's are ticked again
+        said_sites = last.get("sites", [])
+        self.au_states = {s for s, _ in au_state_sites() if any(x.startswith(s) for x in said_sites)}
+        self.au_row = ttk.Frame(body)          # "Australian states and territories: …  [Choose states]"
+        self.au_text = ttk.Label(self.au_row, wraplength=self.WRAP - 160, justify="left")
+        self.au_text.pack(side="left")
+        BlueButton(self.au_row, text="Choose states", command=self.choose_states).pack(side="left", padx=(12, 0))
+        self.au_after = grid
         # once a country is ticked: a blank line, "Web sites to search", then the ticked countries' websites
         self.web_box = ttk.Frame(body)
         self.web_box.pack(fill="x")
@@ -708,14 +825,39 @@ class ResearchChoices(tk.Toplevel):
         self.grab_set()
         self.focus_set()
 
+    def australia_clicked(self):
+        """Ticking Australia opens its states page; unticking it just hides the states line."""
+        if self.country_vars["Australia"].get():
+            self.choose_states()
+        else:
+            self.show_sites()
+
+    def choose_states(self):
+        page = AustraliaStates(self, self.name, self.au_states)
+        self.wait_window(page)
+        if page.result is not None:
+            self.au_states = page.result
+        self.show_sites()
+
+    def show_states(self):
+        self.au_row.pack_forget()
+        if not self.country_vars["Australia"].get():
+            return
+        picked = [s for s, _ in au_state_sites() if s in self.au_states]
+        self.au_text.config(text="Australian states and territories: "
+                                 + (", ".join(picked) if picked else "none (nationwide sites only)"))
+        self.au_row.pack(anchor="w", pady=(8, 0), after=self.au_after)
+
     def list_sites(self):
         """Under the countries: the websites of the ticked countries as one list, each website once
         (ancestry.com, for one, is on several countries' lists)."""
         webs = []
         for country, lists in SITES:
             if self.country_vars[country].get():
-                for _, sites in lists:
-                    for _, addr in sites:
+                for title, sites in lists:
+                    for site, addr in sites:
+                        if title == AU_STATES and site not in self.au_states:
+                            continue
                         web = addr.split(",")[0]
                         if web not in webs:
                             webs.append(web)
@@ -732,6 +874,7 @@ class ResearchChoices(tk.Toplevel):
         self.site_list.pack(anchor="w")
 
     def show_sites(self):
+        self.show_states()
         self.list_sites()
         for w in self.holder.winfo_children():
             w.destroy()
@@ -751,6 +894,8 @@ class ResearchChoices(tk.Toplevel):
             if country not in ticked:
                 continue
             for title, sites in lists:
+                if title == AU_STATES:         # these are ticked on the Australia page
+                    continue
                 ttk.Label(inner, text=country + (f": {title}" if title else ""), font=bold).pack(
                     anchor="w", pady=(10, 2))
                 for site, addr in sites:
@@ -783,10 +928,10 @@ class ResearchChoices(tk.Toplevel):
                 for title, ss in lists:
                     for site, addr in ss:
                         v = self.site_vars.get((country, title, site))
-                        label = f"{site} ({addr.split(',')[0]})"
+                        label = site_label(site, addr)
                         if country in countries and v is not None and v.get() and label not in sites:
                             sites.append(label)
-            if not sites and not others:
+            if not sites and not others and not ("Australia" in countries and self.au_states):
                 messagebox.showinfo(APP, "Tick at least one site, or choose All sites for these countries.",
                                     parent=self)
                 return
@@ -794,7 +939,10 @@ class ResearchChoices(tk.Toplevel):
                 APP, "No countries are ticked and no other sites are typed in.\n\nSearch FamilySearch only?",
                 parent=self):
             return
-        self.result = {"countries": countries, "sites": sites, "others": others}
+        au = None
+        if "Australia" in countries:
+            au = [site_label(s, a) for s, a in au_state_sites() if s in self.au_states]
+        self.result = {"countries": countries, "sites": sites, "others": others, "au_states": au}
         self.close()
 
     def cancel(self):
