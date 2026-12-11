@@ -819,6 +819,7 @@ class App(tk.Tk):
         self.people, self.shown = [], []
         self.folder = None
         self.data_files, self.eval_files = [], []
+        self.waiting_pid = None        # PID sent with Research in Claude: chosen once Claude makes its folder
         self._set_icon()
         self._build()
         self.bind("<Activate>", self.check_new_people)
@@ -1052,6 +1053,7 @@ class App(tk.Tk):
         # no log or story: plain white, or the Mac's Dark Mode would paint the row dark brown-grey
         self.up_tree.tag_configure("plain", background="white", foreground="black")
         self.up_tree.bind("<Double-1>", lambda e: self.open_upload_person())
+        self.up_tree.bind("<Button-1>", lambda e: self.stop_waiting(), add="+")
         # the row colours paint over the Mac's selection highlight, so the chosen row gets its own colour
         # (dark grey, since blue now means "only a log written")
         self.up_tree.tag_configure("chosen", background="#4A4A4A", foreground="white")
@@ -1500,6 +1502,27 @@ class App(tk.Tk):
         self.fill_uploads()
         if self.folder:
             self.pick_person(self.folder)
+        self.show_waiting_person()
+
+    def stop_waiting(self):
+        """The user chose someone themself: stop waiting to show the person sent to Claude."""
+        self.waiting_pid = None
+
+    def show_waiting_person(self):
+        """Once the folder of the person sent with Research in Claude exists, choose them in the Builder
+        and, if their tracker row is there, on Upload Status. Claude makes the folder when it saves the
+        research data; the log follows a few minutes later and shows when the window is next in front."""
+        pid = self.waiting_pid
+        if not pid or not self.show_builder_person(pid):
+            return
+        self.waiting_pid = None
+        if hasattr(self, "up_tree") and not self.select_upload(pid) \
+                and any(r["pid"].upper() == pid.upper() for r in self.up_rows):
+            self.up_show.current(0)              # hidden by Show or Find: show everyone, then choose them
+            self.up_find.set("")
+            self.fill_uploads()
+            self.select_upload(pid)
+        self.status_var.set(f"Showing {self.folder.name}, sent to Claude for research.")
 
     def research_in_claude(self):
         text = " ".join(self.research_var.get().split())
@@ -1526,6 +1549,9 @@ class App(tk.Tk):
             return
         self.send_request(research_request(text, screen.result))
         self.research_var.set("")
+        # choose this person when Claude has made their folder (see show_waiting_person)
+        self.waiting_pid = sorted(pids)[0] if len(pids) == 1 else None
+        self.show_waiting_person()
 
     def last_choices(self, pids):
         """The countries and sites chosen at the person's last research, from their newest data file."""
@@ -1615,7 +1641,7 @@ class App(tk.Tk):
         if self.nb.select() in (str(self.up_tab), str(self.stats_tab)):
             self.fill_uploads()                    # show upload dates Claude added to the tracker meanwhile
         if [p.name for p in find_people(self.gen)] != [p.name for p in self.people]:
-            self.refresh()
+            self.refresh()                         # also chooses the person sent to Claude, once they're in
         elif self.folder and self.folder.is_dir():
             chosen = self.data_cb.get()
             self.pick_person(self.folder)          # show files Claude made for this person meanwhile
@@ -1656,6 +1682,7 @@ class App(tk.Tk):
                 self.people_lb.selection_clear(0, "end")
                 return
             folder = self.shown[sel[0]]
+            self.stop_waiting()             # chosen by a click in the list
         self.folder = folder
         jd = folder / "json_data"
         found = sorted(visible(jd.glob("data_*.json")), key=lambda p: p.stat().st_mtime, reverse=True)

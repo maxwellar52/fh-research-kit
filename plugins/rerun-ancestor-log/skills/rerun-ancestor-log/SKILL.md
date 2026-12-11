@@ -39,6 +39,7 @@ Read the page, not FamilySearch's API: API calls with the session token are bloc
 4. If the Memories count changed, open the Memories tab and read any new memory, since it may hold new evidence.
 5. For any source that is new, or that reappeared after being detached, check when it was attached (shown in the source panel) and its tags. Flag an accidental re-attachment of a known-wrong source.
 6. Re-check View My Relationship only if the parents or spouse changed; otherwise reuse the relationship already in the log.
+6a. **Name check.** Compare the name at the top of the Details page with the saved `name` in the data JSON. Ignore a married name in parentheses, a title or a suffix. If the given names or surname differ (for example the tree now says "John Henry Smith" and the JSON "John Smith"), ask the user: "FamilySearch now names <PID> <tree name>; the files use <saved name>. Rename the folder, files, tracker row and People lists to <tree name>?" Do not rename without a yes. On yes, follow "Renaming the person" in section 3. On no, keep the saved name and add a line to the notes that the tree name differs.
 7. Close the tab when done.
 
 ## 2. Compare with the log
@@ -66,6 +67,13 @@ Load `<person folder>/json_data/data_<Full Name>.json` directly from the Genealo
    - `python3 topdf.py "<person folder>/<log>.docx" "<person folder>/<story>.docx"` (leave out the story if there is none)
    - `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"`
 5. Don't make Markdown (.md) copies unless the user asks for them.
+
+**Renaming the person** (only after a yes in step 6a). Do this before steps 1–4 above, so the rebuilt files get the new name:
+- Rename the person folder to `<New Full Name> <PID>` in the same "<Surname> Family" folder (a new surname means the matching "<Surname> Family" folder, reused if it exists), and the data file to `json_data/data_<New Full Name>.json`.
+- In the JSON change `name`, `display`, `file` ("Log_<New Full Name>, <years>"), the Ancestor Name row in `identification`, `header_line`, `footer`, and `tracker_entry` Name, Log file and Folder. If there is a story: its `file`, `title_line` ("Life of <New Full Name>, <years>"), `header_line` and `footer`, and the first full mention of the person in the opening paragraph. Leave later short mentions ("Norman") alone. Add a "Changes since the first log" line: "Renamed from <old> to <new> to match FamilySearch".
+- Move the old Log_, Story_ and People list files to Superseded with the date suffix; the rebuild then writes them under the new name. Rename the People list to `People in <New Full Name> <birth year> story.xlsx` and change the person's own row.
+- Tracker: `tracker.py` matches the row by PID; check afterwards that Name, Log file and Folder show the new name and that no second row was added.
+- Other people's People lists: change the Name cell in every `People in … story.xlsx` row with this PID (supersede each old file first). Do not rebuild other people's logs or stories: an uploaded one is final, and the PID keeps the tags right.
 6. Send the log PDF (and the story PDF, if it changed) with SendUserFile.
 
 ## 4. Report (short)
