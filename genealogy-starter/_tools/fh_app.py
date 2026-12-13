@@ -1160,8 +1160,10 @@ class App(tk.Tk):
                    ("story", "#FFE98A", "Yellow", "Only the story uploaded"))
     # white: no log or story, so the row colour has nothing to follow; the person has a Family Evaluation
     WHITE_ROW = ("", "white", "White", "No log and no story")
-    UP_SHOW = ("Everyone", "Needs uploading (not uploaded)", "Not known (check in FamilySearch)",
-               "Everyone I'm related to", "Everyone I'm not related to")
+    UP_SHOW = ("Everyone", "Everyone I'm related to", "Everyone I'm not related to",
+               "My family", "My spouse's family",
+               "Needs uploading (not uploaded)", "Not known (check in FamilySearch)")
+    SHOW_NOT_KNOWN = 6                # the Show choice that brings up the "Story is in FamilySearch" button
     NOT_LINE = "XXNot in my line"     # the folder for people who are not direct ancestors
 
     def _build_uploads(self, tab):
@@ -1369,6 +1371,29 @@ class App(tk.Tk):
         files = old_files(folder, "Family Evaluation_") if folder else []
         return max(files, key=lambda p: p.stat().st_mtime) if files else None
 
+    def _family_side(self, pid):
+        """"spouse" if FamilySearch's View My Relationship (saved as story.relationship in the person's
+        data JSON) goes through the user's wife or husband, "mine" if it is the user's own line, None if not known."""
+        folder = next((p for p in self.people if (folder_pid(p) or "").upper() == pid.upper()), None)
+        if not folder:
+            return None
+        found = sorted(visible((folder / "json_data").glob("data_*.json")),
+                       key=lambda f: f.stat().st_mtime, reverse=True)
+        if not found:
+            return None
+        key = (found[0], found[0].stat().st_mtime)
+        cache = self.__dict__.setdefault("_side_cache", {})
+        if key not in cache:
+            try:
+                rel = str((json.loads(found[0].read_text(encoding="utf-8")).get("story") or {})
+                          .get("relationship") or "")
+            except Exception:
+                rel = ""
+            low = rel.lower().replace("\u2019", "'")
+            cache[key] = (None if not rel.strip() or "not related" in low
+                          else "spouse" if re.search(r"\b(wife|husband)'s\b", low.split("(")[0]) else "mine")
+        return cache[key]
+
     def load_uploads(self):
         """One row per person in the tracker, plus person folders the tracker doesn't have yet."""
         rows, self.up_error = [], None
@@ -1437,13 +1462,15 @@ class App(tk.Tk):
             # the row colour and the Show filter follow the log and story only; a Family Evaluation
             # still waiting to be uploaded shows in its own column and the counts, not in the colour
             cst = {r["states"][k][0] for k in ("log", "story")} - {"none"} or st
-            if show == 1 and "needs" not in cst:
+            if show == 1 and r.get("notline"):        # Everyone I'm related to
                 continue
-            if show == 2 and "check" not in cst:
+            if show == 2 and not r.get("notline"):    # Everyone I'm not related to (the XXNot in my line folder)
                 continue
-            if show == 3 and r.get("notline"):        # Everyone I'm related to
+            if show in (3, 4) and (r.get("notline") or self._family_side(r["pid"]) != ("mine", "spouse")[show - 3]):
+                continue                              # My family / My spouse's family, from View My Relationship
+            if show == 5 and "needs" not in cst:
                 continue
-            if show == 4 and not r.get("notline"):    # Everyone I'm not related to (the XXNot in my line folder)
+            if show == self.SHOW_NOT_KNOWN and "check" not in cst:
                 continue
             if pids and r["pid"].upper() not in pids:
                 continue
@@ -1488,7 +1515,7 @@ class App(tk.Tk):
                 self.b_final_note.pack_forget()
             self.b_final_note.state(["disabled"] if self.busy else ["!disabled"])
         if hasattr(self, "b_story_checked"):
-            if self.up_show.current() == 2:          # Show: Not known (check in FamilySearch)
+            if self.up_show.current() == self.SHOW_NOT_KNOWN:   # Show: Not known (check in FamilySearch)
                 if not self.b_story_checked.winfo_ismapped():
                     self.b_story_checked.pack(side="left", padx=(12, 6))
             else:

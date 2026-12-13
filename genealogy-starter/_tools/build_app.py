@@ -112,6 +112,18 @@ def mac_sign(app):
         print("If macOS asked about the keychain, run the build again and click Always Allow.")
 
 
+def build_env():
+    """The environment for PyInstaller, without TCL_LIBRARY and TK_LIBRARY when they point into a built app.
+    A program started from the app (such as a Claude session) inherits them, and PyInstaller would then copy
+    Tcl/Tk from the very app it is replacing, which fails."""
+    env = dict(os.environ)
+    for k in ("TCL_LIBRARY", "TK_LIBRARY"):
+        v = env.get(k, "")
+        if v and (Path(v).name in ("_tcl_data", "_tk_data") or str(OUT) in v):
+            env.pop(k)
+    return env
+
+
 def build():
     work = Path(tempfile.mkdtemp(prefix="fh_app_build_"))
     args = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--name", APP,
@@ -130,7 +142,7 @@ def build():
     args.append(str(TOOLS / "fh_app.py"))
     OUT.mkdir(exist_ok=True)
     print(f"Building {APP} with Python {sys.version.split()[0]}. This takes a minute or two…")
-    r = subprocess.run(args)
+    r = subprocess.run(args, env=build_env())
     shutil.rmtree(work, ignore_errors=True)
     if r.returncode != 0:
         sys.exit(f"The build failed (see the messages above). If {APP} is open, close it and try again.")
