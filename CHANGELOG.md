@@ -3,6 +3,17 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.5 (2026-12-16)
+
+- **Archive.** People whose work is finished can be moved out of the Genealogy folder with the new Archive button (top right). It shows once a person's log and story are both uploaded and their Final Note is added. People in "XXNot in my line" can be archived at any time. The archive is `Genealogy Archive/Family Research Logs` beside the Genealogy folder, and it is never copied to a USB drive. A new **Show Archive** tab lists archived people, with Open Folder, Open in FS and Restore. The skills and `final_note.py` look in the archive when a person isn't in Family Research Logs, and they ask you to Restore the person before working on them.
+- **Final Note Uploaded Today** button on the Upload Status tab, for a Final Note you added in FamilySearch yourself.
+- **Upload Status filters:** "My family" and "My spouse's family". The Upload Stats tab is now called **Statistics**.
+- **Rebuild buttons** are hidden unless you tick "Show rebuild tools".
+- **Merged PIDs.** The new `replace_pid.py` puts the surviving PID in place of a merged one in every data file, People list, folder name and the tracker. The `rerun-ancestor-log` skill runs it.
+- **Married women** are searched under both their maiden and married names on every site, plus once under the husband's name for household records.
+- **Safer tracker saving.** The tracker is saved to a temporary copy first, so a failed save can no longer leave it empty. `build_app.py` won't rebuild while the app is open.
+- **Word PDFs on a Mac** no longer bring up Word's "Grant File Access" window.
+
 ## v1.4 (2026-12-11)
 
 - **Australia added to the research sites.** Australia now has nationwide lists (Trove, Ryerson Index, Findmypast Australia, Ancestry), war and immigration lists (National Archives of Australia, Australian War Memorial), and a page in the app for choosing which states' and territories' records to search. The `fh-research-sources` skill searches only the states you pick.
