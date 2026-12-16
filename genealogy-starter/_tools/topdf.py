@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 SOFFICE_PLACES = ["/Applications/LibreOffice.app/Contents/MacOS/soffice",
@@ -17,20 +18,48 @@ SOFFICE_PLACES = ["/Applications/LibreOffice.app/Contents/MacOS/soffice",
                   r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"]
 
 
-def with_word(docx: Path, pdf: Path) -> bool:
-    if sys.platform != "darwin":
-        return False
+# Word on a Mac is sandboxed: opening or saving a file in a folder it has not been
+# granted shows a "Grant File Access" window that opens on the last folder Word used.
+# To avoid it, Word works on a copy inside its own sandbox folder (which needs no
+# grant), and the PDF is then moved next to the .docx.
+WORD_TMP = Path.home() / "Library/Containers/com.microsoft.Word/Data/tmp/fh_topdf"
+
+
+def _word_convert(src: Path, out: Path) -> bool:
     script = f'''
 tell application "Microsoft Word"
-    set d to open file name (POSIX file "{docx}" as text)
-    save as d file name (POSIX file "{pdf}" as text) file format format PDF
+    set d to open file name (POSIX file "{src}" as text)
+    save as d file name (POSIX file "{out}" as text) file format format PDF
     close d saving no
 end tell'''
     try:
         subprocess.run(["osascript", "-e", script], check=True, capture_output=True, text=True, timeout=180)
-        return pdf.exists()
+        return out.exists()
     except Exception:
         return False
+
+
+def with_word(docx: Path, pdf: Path) -> bool:
+    if sys.platform != "darwin":
+        return False
+    if WORD_TMP.parent.is_dir():
+        work = WORD_TMP / f"{os.getpid()}"
+        try:
+            work.mkdir(parents=True, exist_ok=True)
+            src, out = work / docx.name, work / pdf.name
+            shutil.copy2(docx, src)
+            if _word_convert(src, out):
+                if pdf.exists():
+                    pdf.unlink()
+                shutil.move(str(out), str(pdf))
+                return pdf.exists()
+        except Exception:
+            pass
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+    # Fallback: convert in place (Word may ask for file access).
+    start = time.time() - 2
+    return _word_convert(docx, pdf) and pdf.stat().st_mtime >= start
 
 
 def with_libreoffice(docx: Path) -> bool:

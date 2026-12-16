@@ -77,8 +77,14 @@ If anything is missing, stop before doing any work. Do not run part of the skill
 
 3. **Searches.** Search FamilySearch (records and tree) and every site the user ticked, and record each search in the Searches performed list, including searches that found nothing:
    - Search only FamilySearch and the ticked sites. Do not search any other site, and do not list other sites in Searches performed.
-   - Search each site once. If the person lived in more than one country, cover every place they lived in that one search session.
+   - Search each site once per name (see "Married women" below). If the person lived in more than one country, cover every place they lived in that one search session.
    - Narrow every search: exact name (plus known spelling variants), birth year ±5 years, and the county, state or country where the person lived.
+   - **Married women.** For a woman who married (any spouse in the tree, or a married name in her FamilySearch Alternate Names), run two searches on every site, FamilySearch included, and record each one as its own row in Searches performed:
+     1. **Maiden name**: her birth surname, birth year ±5, and her birth county or the place she married. This finds her baptism and marriage.
+     2. **Married name**: her husband's surname as {last} in the search links, birth year ±5, her death year when known, and the places she lived after marrying. This finds censuses, burials, death indexes, probate and newspaper notices. Use the death-year field in this search, not in the maiden-name one.
+     If she married more than once, search under each married surname, using the years and places of that marriage. If a married name is the same as her maiden name, search once.
+   - **Husband and children.** Run one more search per site on her husband's name, with the years of the marriage, to find household records (censuses, the 1939 Register) that list her under him. Don't search each child separately: their baptisms and burials usually name her as mother, so check the children's attached sources in FamilySearch (step 2) instead, and list any that name her.
+   - Names in files stay as they are: the married name is used only for searching, never in `name`, `file`, folder names, `header_line` or `footer`.
    - Report every relevant record, including ones behind paywalls.
    - If a site can't be searched, mark it "not searched" with the reason.
    - One try per blocked site. If a site shows a CAPTCHA, a sign-in page, an error or a blank results page, try once only, mark it "not searched" with the reason, and move on.
@@ -109,7 +115,7 @@ If anything is missing, stop before doing any work. Do not run part of the skill
    | GRO | use the form (sign-in needed; no search links) |
    | Czech archives (Prague City Archives, eBadatelna, Porta fontium, SOA Třeboň, SOA Litoměřice, East Bohemian Archives, Acta Publica, Zemský archiv Opava) | free church books (matriky), no name index: once the parish (farnost) is known, browse its books only in the archive that covers that region; otherwise mark "not searched – parish unknown". Records are mostly in Latin, German or Czech, and places have German and Czech names (for example Budweis / České Budějovice); search both. Some sites ask for a free account; if blocked, note "appears signed out" |
 
-   **Re-runs.** If json_data/data_<Full Name>.json already exists, this is a re-run. Still do steps 1 and 2 in full. For step 3, search any newly ticked sites, any site (FamilySearch included) that was "not searched" or failed last time, and any search a new fact calls for (a new name, date or place). Carry the other earlier searches forward unchanged, with their original access dates, and say in the Searches performed list that they were carried forward from the earlier run.
+   **Re-runs.** If json_data/data_<Full Name>.json already exists, this is a re-run. Still do steps 1 and 2 in full. For step 3, search any newly ticked sites, any site (FamilySearch included) that was "not searched" or failed last time, and any search a new fact calls for (a new name, date or place). Carry the other earlier searches forward unchanged, with their original access dates, and say in the Searches performed list that they were carried forward from the earlier run. On a re-run for a married woman whose earlier run has no married-name search on a ticked site (the Searches performed list shows only her maiden name for that site), run the married-name and husband searches for that site now. That counts as a search a new fact calls for.
 
 4. **Confidence and conflicts.** Give each fact one of three ratings: Proven, Probable or Possible. Note any conflicting evidence.
 
