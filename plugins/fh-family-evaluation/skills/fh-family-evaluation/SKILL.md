@@ -92,7 +92,7 @@ For any child without a birth or death record, search the GRO online index at ht
 
 ### 7. Write the data file
 
-Save `json_data/evaldata_<Father Full Name>.json` in the father's folder: `Family Research Logs/<Surname> Family/<Full Name> <PID>/`. Create the folder if needed, reusing the surname folder. Use the fields listed at the top of `_tools/evaluate.py`:
+Save `json_data/evaldata_<Father Full Name>.json` in the father's folder: `Family Research Logs/<Surname> Family/<Full Name> <PID>/`. Create the folder if needed, reusing the surname folder. If the person's folder is not in Family Research Logs, look in the archive beside the Genealogy folder: `Genealogy Archive/Family Research Logs/<Surname> Family/<Full Name> <PID>/` (only on the computer with the main copy). If it is there, stop and ask the user to restore them first (Restore on the app's Show Archive tab). Never make a second folder for them. Use the fields listed at the top of `_tools/evaluate.py`:
 
 - `header_line`: "<Father> <years> (<PID>) and <Mother> <years> (<PID>)   •   m. <date>, <place>   •   evaluated <date>"
 - `summary`: what is right, the counts (well supported / duplicate / grandchild / other family / unsourced), and the main problem in one paragraph. End with "No tree changes were made."

@@ -17,7 +17,7 @@ The user's request to upload the story is their approval to add this Memory and 
 2. In Family Research Logs/<Surname> Family/<Full Name> <PID>/ find:
    - the story PDF: "Story_<Full Name>, <birth year>–<death year>.pdf" (maiden name only, e.g. "Story_Mary Ann Smith, 1859–1925.pdf"). Older stories may still be named "Ancestor_Story_<Full Name> <birth year>.pdf"; use whichever is in the folder (not the Superseded/ copies).
    - People in <Full Name> <birth year> story.xlsx
-3. If either file is missing, stop and tell the user. If the story PDF is older than the story .docx, say so and ask before uploading.
+3. If the person's folder is not in Family Research Logs, look in the archive beside the Genealogy folder: `Genealogy Archive/Family Research Logs/<Surname> Family/<Full Name> <PID>/` (only on the computer with the main copy). If it is there, stop and ask the user to restore them first (Restore on the app's Show Archive tab). Never make a second folder for them. If either file is missing, stop and tell the user. If the story PDF is older than the story .docx, say so and ask before uploading.
 4. If the story starts with "LIVING – ask Public or Private before uploading to Memories" (older files say "LIVING – do not upload to Memories"), or any person to be tagged is living, don't refuse: ask the user "Upload as a Public or a Private Memory?" and wait for the answer. Use that answer on the visibility screen. The user decides. Check the People list for living people after step 3.3 and ask then if needed.
 
 ## 2. Read the People list

@@ -96,9 +96,12 @@ def visible(paths):
     return sorted(p for p in paths if not p.name.startswith(("._", "~$", ".")))
 
 
-def find_people(gen):
+def find_people(gen, root=None):
+    """Every person folder (one with a json_data folder) in Family Research Logs, or in root."""
     people = []
-    root = Path(gen) / "Family Research Logs"
+    root = Path(root) if root else Path(gen) / "Family Research Logs"
+    if not root.is_dir():
+        return people
     for fam in visible(root.iterdir()):
         if fam.is_dir():
             for person in visible(fam.iterdir()):
@@ -107,10 +110,110 @@ def find_people(gen):
     return people
 
 
+# ---------- the archive ----------
+# People whose work is finished can be moved out of the Genealogy folder, so the USB copy holds only the
+# people being worked on. The archive sits beside the Genealogy folder, with the same layout:
+#   Documents/Genealogy Archive/Family Research Logs/<Surname> Family/<Full Name> <PID>/
+# Their tracker row stays (its "Archived" column holds the date), so Upload Status still lists them.
+
+ARCHIVE = "Genealogy Archive"
+
+
+def archive_logs(gen):
+    """The archive's Family Research Logs folder, beside the Genealogy folder."""
+    return Path(gen).resolve().parent / ARCHIVE / "Family Research Logs"
+
+
+def find_archived(gen):
+    return find_people(gen, archive_logs(gen)) if gen else []
+
+
+def archive_problem(gen):
+    """Why people can't be archived or restored here (None if they can). The archive is kept only on the
+    computer with the main copy, never on a USB drive, or it would be copied with the Genealogy folder."""
+    g = Path(gen).resolve()
+    if sys.platform == "darwin" and g.parts[:2] == ("/", "Volumes"):
+        return "This Genealogy folder is on a USB or other drive."
+    if os.name == "nt" and g.drive.upper() != os.environ.get("SystemDrive", "C:").upper():
+        return "This Genealogy folder is on a USB or other drive."
+    if g.parent == g or g.parent.parent == g.parent:
+        return "This Genealogy folder is at the top of a drive."
+    return None
+
+
+def move_person(folder, dest_root):
+    """Move a person folder to the same "<Surname> Family" folder under dest_root. Returns the new path.
+    A surname folder left empty is removed. Raises Stop if it can't be moved."""
+    folder = Path(folder)
+    locks = [p.name for p in folder.rglob("~$*")]
+    if locks:
+        raise Stop(f"A file in {folder.name} is open in Word or Excel ({locks[0]}). Close it, then try again.")
+    dest = Path(dest_root) / folder.parent.name / folder.name
+    if dest.exists():
+        raise Stop(f"There is already a folder for {folder.name} in\n{dest.parent}\n\n"
+                   "Open both folders and keep one before trying again.")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(folder), str(dest))
+    fam = folder.parent
+    try:
+        # an empty surname folder is removed, but "XXNot in my line" always stays
+        if fam.name != "XXNot in my line" and fam.is_dir() and not visible(fam.iterdir()):
+            shutil.rmtree(fam)                 # only hidden files (.DS_Store, ._) were left
+    except OSError:
+        pass
+    return dest
+
+
 def folder_pid(folder):
     """The FamilySearch ID at the end of a person folder's name, e.g. 'John Smith ABCD-123' -> 'ABCD-123'."""
     m = re.search(r"\b([0-9A-Z]{4}-[0-9A-Z]{3,4})$", Path(folder).name)
     return m.group(1) if m else None
+
+
+SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv"}
+
+
+def split_name(name):
+    """(surname, given names) from "Given Names Surname": the surname is the last word, or the word
+    before a suffix such as Jr. Folder, file and tracker names keep "Given Surname"; this is only for
+    showing and sorting the lists by surname."""
+    words = str(name or "").split()
+    suffix = []
+    while len(words) > 1 and words[-1].lower() in SUFFIXES:
+        suffix.insert(0, words.pop())
+    if len(words) < 2:
+        return " ".join(words + suffix), ""
+    return words[-1], " ".join(words[:-1] + suffix)
+
+
+def birth_year(value):
+    """The birth year for the lists, from the tracker's Birth ("1859", "abt 1835", "3 Mar 1859"):
+    the four-digit year, keeping "abt", "bef" or "aft" in front if it is there."""
+    v = str(value or "").strip()
+    m = re.search(r"\b(\d{4})\b", v)
+    if not m:
+        return ""
+    q = re.match(r"(abt|about|c\.?|circa|bef|before|aft|after)\b", v, re.I)
+    return (q.group(1).lower().rstrip(".").replace("about", "abt").replace("circa", "abt").replace("c", "abt")
+            .replace("before", "bef").replace("after", "aft") + " " if q else "") + m.group(1)
+
+
+def last_first(name):
+    """ "Enoch Moulton" -> "Moulton, Enoch" (for the lists only)."""
+    last, given = split_name(name)
+    return f"{last}, {given}" if given else last
+
+
+def surname_key(name, pid=""):
+    last, given = split_name(name)
+    return (last.lower(), given.lower(), str(pid).upper())
+
+
+def person_name(folder):
+    """The name part of a person folder "<Full Name> <PID>"."""
+    pid = folder_pid(folder)
+    n = Path(folder).name
+    return n[: -len(pid)].strip() if pid and n.endswith(pid) else n
 
 
 PID_RE = re.compile(r"(?<![0-9A-Z])([0-9A-Z]{4}-[0-9A-Z]{3,4})(?![0-9A-Z])", re.I)
@@ -955,6 +1058,149 @@ class ResearchChoices(tk.Toplevel):
         self.destroy()
 
 
+class ArchivePage(ttk.Frame):
+    """The Show Archive tab: the people in the archive beside the Genealogy folder. Open their folder,
+    open them in FamilySearch, or restore them to Family Research Logs. Same layout as Family Research Logs."""
+    COLS = (("name", "Person", 230), ("birth", "Birth Year", 85), ("pid", "PID", 90), ("family", "Family", 160), ("log", "Log uploaded", 130),
+            ("story", "Story uploaded", 130), ("note", "Note Upload", 130), ("date", "Archived", 110))
+
+    def __init__(self, parent, app):
+        super().__init__(parent, padding=6)
+        self.app = app
+        box = self
+        self.where = tk.StringVar()
+        ttk.Label(box, textvariable=self.where, foreground="gray", wraplength=1100).pack(anchor="w", pady=(2, 6))
+        bar = ttk.Frame(box)
+        bar.pack(fill="x", pady=(0, 6))
+        ttk.Label(bar, text="Find:").pack(side="left")
+        self.find = tk.StringVar()
+        self.find.trace_add("write", lambda *_: self.fill())
+        e = tk.Entry(bar, textvariable=self.find, width=24, bg="white", fg="black", insertbackground="black",
+                     relief="solid", borderwidth=1, highlightthickness=0)
+        e.pack(side="left", padx=(6, 4), ipady=2)
+        e.bind("<Escape>", lambda ev: self.find.set(""))
+        BlueButton(bar, text="Clear", command=lambda: self.find.set("")).pack(side="left")
+        BlueButton(bar, text="Open Archive Folder", command=self.open_root).pack(side="right")
+        tf = ttk.Frame(box)
+        tf.pack(fill="both", expand=True)
+        self.tree = ttk.Treeview(tf, columns=[c[0] for c in self.COLS], show="headings", selectmode="browse")
+        for key, title, width in self.COLS:
+            self.tree.heading(key, text=title, command=lambda k=key: self.sort_by(k))
+            self.tree.column(key, width=width, anchor="w", stretch=key in ("name", "family"))
+        sb = ttk.Scrollbar(tf, command=self.tree.yview)
+        self.tree.config(yscrollcommand=sb.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        self.tree.bind("<Double-1>", lambda ev: self.open_folder())
+        self.tree.bind("<<TreeviewSelect>>", lambda ev: self.set_buttons())
+        btns = ttk.Frame(box)
+        btns.pack(fill="x", pady=(8, 0))
+        ttk.Label(btns, text="For the chosen person:").pack(side="left", padx=(0, 6))
+        self.b_open = BlueButton(btns, text="Open Folder", command=self.open_folder)
+        self.b_fs = BlueButton(btns, text="Open in FS", command=self.open_fs)
+        self.b_restore = BlueButton(btns, text="Restore", command=self.restore)
+        for b in (self.b_open, self.b_fs, self.b_restore):
+            b.pack(side="left", padx=(0, 6))
+        self.count = tk.StringVar()
+        ttk.Label(box, textvariable=self.count, foreground="gray").pack(anchor="w", pady=(6, 0))
+        self.folders = {}
+        self.sort = ("name", False)
+        self.fill()
+
+    def sort_by(self, key):
+        """Click a heading to sort by it; click it again to reverse (as on Upload Status)."""
+        k, rev = self.sort
+        self.sort = (key, not rev if k == key else False)
+        self.fill()
+
+    def _sort_key(self, key, values):
+        """Person by surname, Birth Year by year, the date columns by date, the rest as text."""
+        i = [c[0] for c in self.COLS].index(key)
+        v = str(values[i])
+        if key == "name":
+            return (v.lower(),)
+        if key == "birth":
+            return (v[-4:] or "9999", values[0].lower())
+        if key in ("log", "story", "note", "date"):
+            d = App._parse_day(v.replace("✓", "").strip())
+            return (d.isoformat() if d else "9999", values[0].lower())
+        return (v.lower(), values[0].lower())
+
+    def fill(self):
+        app = self.app
+        root = archive_logs(app.gen) if app.gen else None
+        problem = archive_problem(app.gen) if app.gen else "No Genealogy folder is chosen."
+        self.where.set((f"Kept in {root}" if root else "")
+                       + (f"\n{problem} Archiving and Restore work only on the computer with the main "
+                          "Genealogy folder." if problem else
+                          "\nDouble-click a person to open their folder. Restore moves them back to "
+                          "Family Research Logs."))
+        rows = {r["pid"].upper(): r for r in getattr(app, "up_rows", [])}   # dates from the tracker
+        keep = self.tree.selection()
+        self.tree.delete(*self.tree.get_children())
+        self.folders = {}
+        pids, words = search_terms(self.find.get())
+        shown = 0
+        items = []
+        for p in sorted(app.archived, key=lambda f: surname_key(person_name(f), folder_pid(f) or "")):
+            pid = folder_pid(p) or p.name
+            if pids and pid.upper() not in pids:
+                continue
+            if words and not all(w in f"{p.parent.name} {p.name}".lower() for w in words):
+                continue
+            name = last_first(person_name(p))
+            self.folders[pid] = p
+            r = rows.get(pid.upper(), {})
+            st = r.get("states", {})
+            items.append((pid, (name, r.get("birth", ""), pid, p.parent.name, st.get("log", ("", ""))[1],
+                                st.get("story", ("", ""))[1], App.note_text(r) if r else "", r.get("archived_on", ""))))
+        key, rev = self.sort
+        if key != "name":                       # already in surname order
+            items.sort(key=lambda it: self._sort_key(key, it[1]))
+        if rev:
+            items.reverse()
+        for pid, values in items:
+            self.tree.insert("", "end", iid=pid, values=values)
+            shown += 1
+        self.count.set(f"Showing {shown} of {len(app.archived)} archived people.")
+        if keep and keep[0] in self.folders:
+            self.tree.selection_set(keep[0])
+        self.set_buttons()
+
+    def chosen(self):
+        sel = self.tree.selection()
+        return (sel[0], self.folders.get(sel[0])) if sel else (None, None)
+
+    def set_buttons(self):
+        pid, folder = self.chosen()
+        for b in (self.b_open, self.b_fs):
+            b.state(["!disabled"] if folder else ["disabled"])
+        ok = folder and not archive_problem(self.app.gen) and not self.app.busy
+        self.b_restore.state(["!disabled"] if ok else ["disabled"])
+
+    def open_root(self):
+        root = archive_logs(self.app.gen) if self.app.gen else None
+        if root and root.is_dir():
+            open_path(root)
+        else:
+            messagebox.showinfo(APP, "No one has been archived yet, so there is no archive folder.")
+
+    def open_folder(self):
+        _, folder = self.chosen()
+        if folder:
+            open_path(folder)
+
+    def open_fs(self):
+        pid, folder = self.chosen()
+        if folder and folder_pid(folder):
+            self.app.open_fs(pid)
+
+    def restore(self):
+        pid, folder = self.chosen()
+        if folder and self.app.restore_person(pid):
+            self.app.nb.select(0)             # show them in the Builder
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -965,6 +1211,9 @@ class App(tk.Tk):
         self.busy = False
         self.gen = None
         self.people, self.shown = [], []
+        self.archived = []             # person folders in the archive beside the Genealogy folder
+        self.archive_page = None
+        self._dup_warned = set()
         self.folder = None
         self.data_files, self.eval_files = [], []
         self.waiting_pid = None        # PID sent with Research in Claude: chosen once Claude makes its folder
@@ -1002,12 +1251,16 @@ class App(tk.Tk):
         # the tabs sit in the heading row, about one button's length after the name
         self.tab_bar = ttk.Frame(head)
         self.tab_bar.pack(side="left", padx=(110, 0))
+        # move the chosen person to the archive: shown only when their log and story are uploaded and
+        # their Final Note is added, or at any time for a person in "XXNot in my line"; never without a
+        # tracker row (see set_archive_button)
+        self.b_archive = BlueButton(head, text="Archive", command=self.archive_current)
         ttk.Separator(self).pack(fill="x", padx=8, pady=(4, 2))
 
         self.status_var = tk.StringVar(value="Ready.")
         ttk.Label(self, textvariable=self.status_var, relief="sunken", anchor="w").pack(fill="x", side="bottom")
 
-        # three pages: the Builder, the Upload Status report and the Upload Stats summary. The notebook's
+        # four pages: the Builder, the Upload Status report, the archived people and the Statistics. The notebook's
         # own tabs are hidden; the TabButtons in the heading row switch between the pages.
         st = ttk.Style()
         st.layout("Tabless.TNotebook.Tab", [])
@@ -1017,10 +1270,12 @@ class App(tk.Tk):
         self.nb.add(builder, text="Builder")
         self.up_tab = ttk.Frame(self.nb, padding=6)
         self.nb.add(self.up_tab, text="Upload Status")
+        self.arch_tab = ttk.Frame(self.nb)
+        self.nb.add(self.arch_tab, text="Show Archive")
         self.stats_tab = ttk.Frame(self.nb, padding=10)
-        self.nb.add(self.stats_tab, text="Upload Stats")
+        self.nb.add(self.stats_tab, text="Statistics")
         self.tab_buttons = {}
-        for page in (builder, self.up_tab, self.stats_tab):
+        for page in (builder, self.up_tab, self.arch_tab, self.stats_tab):
             b = TabButton(self.tab_bar, self.nb.tab(page, "text"), command=lambda w=page: self.nb.select(w))
             b.pack(side="left", padx=(0, 6))
             self.tab_buttons[str(page)] = b
@@ -1028,8 +1283,10 @@ class App(tk.Tk):
         self.nb.bind("<<NotebookTabChanged>>", lambda e: self.tab_changed())
         self._build_uploads(self.up_tab)
         self._build_stats(self.stats_tab)
+        self.archive_page = ArchivePage(self.arch_tab, self)
+        self.archive_page.pack(fill="both", expand=True)
 
-        # the Genealogy folder row is on the Builder tab only; Upload Status and Upload Stats read
+        # the Genealogy folder row is on the Builder tab only; Upload Status and Statistics read
         # the tracker again whenever they are shown or the app comes back to the front
         top = ttk.Frame(builder)
         top.pack(fill="x", pady=(2, 2))
@@ -1103,20 +1360,31 @@ class App(tk.Tk):
 
         btns = self.btns = ttk.Frame(right)
         btns.pack(fill="x", pady=8)
-        self.b_log = BlueButton(btns, text="Rebuild Research", command=self.do_log)
-        self.b_story = BlueButton(btns, text="Rebuild Story", command=self.do_story)
-        self.b_eval = BlueButton(btns, text="Rebuild Evaluation", command=self.do_eval)
-        self.b_track = BlueButton(btns, text="Update Tracker", command=self.do_tracker)
         self.b_open = BlueButton(btns, text="Open Folder", command=lambda: self.folder and open_path(self.folder))
         self.b_fs = BlueButton(btns, text="Open in FS", command=self.open_in_fs)
-        self.buttons = [self.b_log, self.b_story, self.b_eval, self.b_track, self.b_open, self.b_fs]
-        for b in self.buttons:
+        for b in (self.b_open, self.b_fs):
             b.pack(side="left", padx=(0, 6))
-        ttk.Label(right, text="The Rebuild buttons remake the files from the data Claude saved; they do no new research.",
-                  foreground="gray").pack(anchor="w")
+        # the Rebuild buttons are seldom needed (Claude builds the files itself), so they are hidden
+        # until this is ticked; the choice is remembered
+        self.show_rebuild = tk.BooleanVar(value=bool(load_settings().get("show_rebuild")))
+        ttk.Checkbutton(btns, text="Show rebuild tools", variable=self.show_rebuild,
+                        command=self.toggle_rebuild).pack(side="right")
+        rb = self.rebuild_box = ttk.Frame(right)
+        rrow = ttk.Frame(rb)
+        rrow.pack(fill="x", pady=(0, 4))
+        self.b_log = BlueButton(rrow, text="Rebuild Research", command=self.do_log)
+        self.b_story = BlueButton(rrow, text="Rebuild Story", command=self.do_story)
+        self.b_eval = BlueButton(rrow, text="Rebuild Evaluation", command=self.do_eval)
+        self.b_track = BlueButton(rrow, text="Update Tracker", command=self.do_tracker)
+        for b in (self.b_log, self.b_story, self.b_eval, self.b_track):
+            b.pack(side="left", padx=(0, 6))
+        ttk.Label(rb, text="The Rebuild buttons remake the files from the data Claude saved; they do no new research. "
+                           "Use them after a failed build or a layout change, not for a log or story already in "
+                           "FamilySearch.", foreground="gray", wraplength=760).pack(anchor="w")
+        self.buttons = [self.b_log, self.b_story, self.b_eval, self.b_track, self.b_open, self.b_fs]
 
         # these send a request to Claude, which does the research or writing
-        ask = ttk.Frame(right)
+        ask = self.ask_row = ttk.Frame(right)
         ask.pack(fill="x", pady=(6, 8))
         ttk.Label(ask, text="Ask Claude to:").pack(side="left", padx=(0, 6))
         self.b_rerun = BlueButton(ask, text="Rerun Research", command=lambda: self.ask_claude("rerun"))
@@ -1126,6 +1394,10 @@ class App(tk.Tk):
         self.b_upstory = BlueButton(ask, text="Upload Story", command=lambda: self.ask_claude("upload_story"))
         for b in (self.b_rerun, self.b_write, self.b_family, self.b_upload, self.b_upstory):
             b.pack(side="left", padx=(0, 6))
+        # the Ask Claude row comes first, then Open Folder / Open in FS / Show rebuild tools, then the Rebuild row
+        self.btns.pack_forget()
+        self.btns.pack(fill="x", pady=(0, 8), after=self.ask_row)
+        self.toggle_rebuild(save=False)
 
         ttk.Label(right, text="Files in this folder (double-click to open):").pack(anchor="w")
         ff = ttk.Frame(right)
@@ -1150,9 +1422,9 @@ class App(tk.Tk):
 
     # ----- the Upload Status tab -----
 
-    UP_COLS = (("name", "Person", 260), ("pid", "PID", 90), ("family", "Family", 150),
-               ("log", "Log", 170), ("story", "Story", 170), ("evaluation", "Family Evaluation", 170),
-               ("logdate", "Log Date", 140))
+    UP_COLS = (("name", "Person", 260), ("birth", "Birth Year", 85), ("pid", "PID", 90), ("family", "Family", 150),
+               ("log", "Log", 115), ("story", "Story", 115), ("note", "Note Upload", 115),
+               ("evaluation", "Family Evaluation", 160), ("logdate", "Log Date", 105))
     # row colours: (tag, colour, name, meaning)
     ROW_COLOURS = (("done", "#C3E6A8", "Green", "Complete: log and story both uploaded"),
                    ("needs", "#F6C9C4", "Red", "Nothing uploaded yet (not uploaded, or not known —)"),
@@ -1167,7 +1439,7 @@ class App(tk.Tk):
     NOT_LINE = "XXNot in my line"     # the folder for people who are not direct ancestors
 
     def _build_uploads(self, tab):
-        ttk.Label(tab, text="Logs, stories and Family Evaluations uploaded to FamilySearch Memories, from the "
+        ttk.Label(tab, text="Logs, stories and Family Evaluations uploaded to FamilySearch Memories, and Final Notes added, from the "
                             "tracker's upload columns. Double-click a person to open them in the Builder.",
                   foreground="gray").pack(anchor="w")
         bar = ttk.Frame(tab)
@@ -1214,7 +1486,7 @@ class App(tk.Tk):
         marks.pack(fill="x", pady=(6, 0))
         ttk.Label(marks, text="For the chosen person:").pack(side="left", padx=(0, 6))
         self.b_mark = {}
-        for kind, label in (("log", "Log"), ("story", "Story"), ("evaluation", "Evaluation")):
+        for kind, label in (("log", "Log"), ("story", "Story"), ("note", "Final Note"), ("evaluation", "Evaluation")):
             b = BlueButton(marks, text=f"{label} Uploaded Today", command=lambda k=kind: self.mark_chosen(k, "uploaded"))
             b.pack(side="left", padx=(0, 6))
             self.b_mark[kind] = b
@@ -1258,7 +1530,7 @@ class App(tk.Tk):
                 else "story" if sy == "done"
                 else "needs")
 
-    # ----- the Upload Stats tab -----
+    # ----- the Statistics tab -----
 
     STAT_COLS = (("done", "✓ Uploaded"), ("needs", "✗ Not uploaded"),
                  ("check", "— Not known"), ("none", "No file"))
@@ -1266,7 +1538,7 @@ class App(tk.Tk):
     def _build_stats(self, tab):
         head = ttk.Frame(tab)
         head.pack(fill="x")
-        ttk.Label(head, text="Upload Stats", font=("TkDefaultFont", 16, "bold")).pack(side="left")
+        ttk.Label(head, text="Statistics", font=("TkDefaultFont", 16, "bold")).pack(side="left")
         BlueButton(head, text="Refresh", command=self.refresh).pack(side="right")
         ttk.Label(tab, text="Everyone in the tracker and every person folder, whatever the Upload Status tab is "
                             "showing. Updated each time this tab is opened, or with Refresh.", foreground="gray").pack(anchor="w")
@@ -1286,9 +1558,14 @@ class App(tk.Tk):
         # green for "Work completed" (log and story both uploaded)
         colour = {tag: c for tag, c, _, _ in self.ROW_COLOURS}
         done_bg = {"log": colour["log"], "story": colour["story"], "work": colour["done"]}
+        # Work completed is split into the people still in Family Research Logs (the Builder) and the archived
+        done_bg["work_live"] = done_bg["work_arch"] = done_bg["work"]
         for r, (kind, name) in enumerate((("log", "Logs"), ("story", "Stories"), ("work", "Work completed"),
+                                          ("work_live", "      In Builder"), ("work_arch", "      In Archive"),
                                           ("evaluation", "Family Evaluations")), start=1):
-            tk.Label(grid, text=name, bg="#F4F6F8", fg="black", font=("TkDefaultFont", 12, "bold"),
+            sub = kind.startswith("work_")
+            tk.Label(grid, text=name, bg="#F4F6F8", fg="black",
+                     font=("TkDefaultFont", 12, "normal" if sub else "bold"),
                      padx=14, pady=6, anchor="w").grid(row=r, column=0, sticky="nsew", padx=1, pady=1)
             for c in range(1, len(heads)):
                 v = tk.StringVar()
@@ -1315,9 +1592,11 @@ class App(tk.Tk):
             return
         rows = self.up_rows
         in_tracker = sum(1 for r in rows if r["states"]["log"][1] != "? Not in tracker")
+        archived = sum(1 for r in rows if r.get("archived"))
         self.stats_people.set(f"{len(rows)} people:  {in_tracker} in the tracker"
                               + (f",  {len(rows) - in_tracker} with a folder but no tracker row"
-                                 if len(rows) - in_tracker else ""))
+                                 if len(rows) - in_tracker else "")
+                              + (f",  {archived} archived" if archived else ""))
         for kind in ("log", "story", "evaluation"):
             counts = {k: 0 for k, _ in self.STAT_COLS}
             for r in rows:
@@ -1331,6 +1610,13 @@ class App(tk.Tk):
             self.stats_cells[("work", c)].set("")
         self.stats_cells[("work", 1)].set(str(sum(1 for r in rows if self.row_colour(r) == "done")))
         self.stats_cells[("work", len(self.STAT_COLS) + 1)].set(str(len(both)))
+        for kind, archived in (("work_live", False), ("work_arch", True)):
+            for c in range(1, len(self.STAT_COLS) + 1):
+                self.stats_cells[(kind, c)].set("")
+            self.stats_cells[(kind, 1)].set(str(sum(1 for r in rows if self.row_colour(r) == "done"
+                                                    and bool(r.get("archived")) == archived)))
+            self.stats_cells[(kind, len(self.STAT_COLS) + 1)].set(
+                str(sum(1 for r in both if bool(r.get("archived")) == archived)))
         for tag, v in self.stats_colours.items():
             v.set(str(sum(1 for r in rows if self.row_colour(r) == tag)))
 
@@ -1367,14 +1653,14 @@ class App(tk.Tk):
 
     def _evaluation_file(self, pid):
         """The newest Family Evaluation .docx or .pdf in this person's folder, or None."""
-        folder = next((p for p in self.people if (folder_pid(p) or "").upper() == str(pid).upper()), None)
+        folder = self.person_folder(pid)
         files = old_files(folder, "Family Evaluation_") if folder else []
         return max(files, key=lambda p: p.stat().st_mtime) if files else None
 
     def _family_side(self, pid):
         """"spouse" if FamilySearch's View My Relationship (saved as story.relationship in the person's
         data JSON) goes through the user's wife or husband, "mine" if it is the user's own line, None if not known."""
-        folder = next((p for p in self.people if (folder_pid(p) or "").upper() == pid.upper()), None)
+        folder = self.person_folder(pid)
         if not folder:
             return None
         found = sorted(visible((folder / "json_data").glob("data_*.json")),
@@ -1429,18 +1715,23 @@ class App(tk.Tk):
                                  or re.match(r"\d{4}-\d{2}-\d{2}", str(logdate))):
                         logdate = f"{made.day} {made.strftime('%b %Y')}"   # the tracker has both styles
                     rows.append({"name": str(col(r, "Name") or ""), "pid": str(pid), "family": family,
+                                 "birth": birth_year(col(r, "Birth")),
                                  "notline": self.NOT_LINE in folder.replace("\\", "/").split("/"),
                                  "states": states, "logdate": str(logdate or ""),
                                  "final_note": str(col(r, "Final Note") or "").strip(),   # date it was added
+                                 "archived": self.is_archived(pid) and not self.person_folder(pid, archived=False),
+                                 "archived_on": str(col(r, "Archived") or "").strip(),
                                  "storydate": (lambda d: f"{d.day} {d.strftime('%b %Y')}" if d else "")(
                                      self._parse_day(story))})
             except Exception as e:
                 self.up_error = f"Could not read {TRACKER}: {e}"
-        for p in self.people:   # folders with no tracker row
+        for p in self.people + self.archived:   # folders with no tracker row
             pid = folder_pid(p)
             if pid and pid.upper() not in seen:
-                rows.append({"name": p.name[: -len(pid)].strip(), "pid": pid, "family": p.parent.name,
+                seen.add(pid.upper())
+                rows.append({"name": p.name[: -len(pid)].strip(), "pid": pid, "family": p.parent.name, "birth": "",
                              "notline": p.parent.name == self.NOT_LINE,
+                             "archived": p in self.archived and not self.person_folder(pid, archived=False),
                              "states": {k: ("check", "? Not in tracker") for k in ("log", "story", "evaluation")},
                              "logdate": ""})
         return rows
@@ -1453,7 +1744,14 @@ class App(tk.Tk):
         show = self.up_show.current()
         pids, words = search_terms(self.up_find.get())
         key, rev = self.up_sort
-        rows = sorted(self.up_rows, key=lambda r: (r["states"][key][1] if key in r["states"] else r[key]).lower(),
+        sort_key = ((lambda r: surname_key(r["name"], r["pid"])) if key == "name" else   # Person: by surname
+                    (lambda r: (r["birth"][-4:] or "9999", surname_key(r["name"], r["pid"]))) if key == "birth" else
+                    (lambda r: self._date_sort(self.note_text(r)) + (surname_key(r["name"], r["pid"]),))
+                    if key == "note" else
+                    (lambda r: self._date_sort(r["states"][key][1] if key in r["states"] else r[key])
+                     + (surname_key(r["name"], r["pid"]),)) if key in ("log", "story", "evaluation", "logdate") else
+                    (lambda r: (r["states"][key][1] if key in r["states"] else r[key]).lower()))
+        rows = sorted(self.up_rows, key=sort_key,
                       reverse=rev)
         self.up_tree.delete(*self.up_tree.get_children())
         shown = 0
@@ -1472,6 +1770,8 @@ class App(tk.Tk):
                 continue
             if show == self.SHOW_NOT_KNOWN and "check" not in cst:
                 continue
+            if r.get("archived"):                     # archived people are listed on Show Archive only
+                continue
             if pids and r["pid"].upper() not in pids:
                 continue
             if words and not all(w in f"{r['name']} {r['family']}".lower() for w in words):
@@ -1479,15 +1779,28 @@ class App(tk.Tk):
             tag = self.row_colour(r) or "plain"
             self.up_tag[r["pid"]] = tag
             self.up_tree.insert("", "end", iid=r["pid"], tags=(tag,),
-                                values=(r["name"], r["pid"], r["family"], r["states"]["log"][1],
-                                        r["states"]["story"][1], r["states"]["evaluation"][1], r["logdate"]))
+                                values=(last_first(r["name"]), r.get("birth", ""), r["pid"],
+                                        r["family"],
+                                        r["states"]["log"][1],
+                                        r["states"]["story"][1], self.note_text(r), r["states"]["evaluation"][1],
+                                        r["logdate"]))
             shown += 1
-        self.up_count.set(self.up_error or f"Showing {shown} of {len(self.up_rows)} people. "
-                                           "The totals are on the Upload Stats tab.")
+        archived = sum(1 for r in self.up_rows if r.get("archived"))
+        self.up_count.set(self.up_error or f"Showing {shown} of {len(self.up_rows) - archived} people"
+                          + (f" ({archived} more on Show Archive)" if archived else "")
+                          + ". The totals, archived people included, are on the Statistics tab.")
         self.fill_stats()
         if keep:
             self.select_upload(keep[0])
         self.set_up_buttons()
+
+    def _date_sort(self, text):
+        """Sort key for a cell that may hold a date ("✓ 15 Dec 2026", "3 Dec 2026  Not in FH", "2026-11-21"):
+        dated cells first, by date; then the others ("✗ Not uploaded", "—") grouped by their text."""
+        t = str(text or "")
+        m = re.search(r"\d{1,2} [A-Za-z]{3} \d{4}|\d{4}-\d{2}-\d{2}", t)
+        d = self._parse_day(m.group(0)) if m else None
+        return (0, d.isoformat(), "") if d else (1, "", t.lower())
 
     def sort_uploads(self, key):
         k, rev = self.up_sort
@@ -1501,6 +1814,9 @@ class App(tk.Tk):
     def set_up_buttons(self):
         r = self.chosen_upload() if hasattr(self, "up_tree") else None
         for kind, b in getattr(self, "b_mark", {}).items():
+            if kind == "note":   # the Final Note: only for a green row whose note is not yet recorded
+                b.state(["!disabled"] if self.final_note_due(r) and not self.busy else ["disabled"])
+                continue
             ok = r and r["states"][kind][0] in ("needs", "check") and r["states"][kind][1] != "? Not in tracker"
             b.state(["!disabled"] if ok and not self.busy else ["disabled"])
         if hasattr(self, "b_mark_open"):
@@ -1514,6 +1830,7 @@ class App(tk.Tk):
             else:
                 self.b_final_note.pack_forget()
             self.b_final_note.state(["disabled"] if self.busy else ["!disabled"])
+        self.set_archive_button()
         if hasattr(self, "b_story_checked"):
             if self.up_show.current() == self.SHOW_NOT_KNOWN:   # Show: Not known (check in FamilySearch)
                 if not self.b_story_checked.winfo_ismapped():
@@ -1546,9 +1863,10 @@ class App(tk.Tk):
         r = self.chosen_upload()
         if not r or self.tracker_open():
             return
-        what = {"log": "log", "story": "story", "evaluation": "Family Evaluation"}[kind]
+        what = {"log": "log", "story": "story", "note": "Final Note", "evaluation": "Family Evaluation"}[kind]
+        where = "added in FamilySearch" if kind == "note" else "uploaded to FamilySearch Memories"
         if not messagebox.askyesno(APP, f"Record in the tracker that the {what} for {r['name']} ({r['pid']}) "
-                                        f"was uploaded to FamilySearch Memories today?"):
+                                        f"was {where} today?"):
             return
         out = Writer(self.q)
         if mark_upload(self.gen, r["pid"], kind, action, out):
@@ -1565,6 +1883,15 @@ class App(tk.Tk):
         r = self.chosen_upload()
         if r and r.get("pid"):
             self.open_fs(r["pid"])
+
+    @classmethod
+    def note_text(cls, r):
+        """The Note Upload cell: "✓ (date)" once the Final Note is added (the tracker's "Final Note" column),
+        "✗ Not uploaded" for a green row still waiting for it, "—" while the log or story is not yet uploaded."""
+        d = str(r.get("final_note") or "").strip()
+        if d:
+            return "✓ " + d
+        return "✗ Not uploaded" if r.get("states") and cls.row_colour(r) == "done" else "—"
 
     def final_note_due(self, r):
         """True for a green row (log and story both uploaded) whose Final Note is not yet added.
@@ -1634,6 +1961,9 @@ class App(tk.Tk):
             b.set_on(page == self.nb.select())
         if self.nb.select() == str(self.stats_tab):
             self.fill_uploads()                  # reads the tracker again and fills the stats
+        elif self.nb.select() == str(self.arch_tab):
+            self.fill_uploads()                  # the archive dates come from the tracker
+            self.archive_page.fill()
         elif self.nb.select() == str(self.up_tab):
             self.fill_uploads()
             pid = self.folder and folder_pid(self.folder)
@@ -1642,11 +1972,12 @@ class App(tk.Tk):
                 self.up_find.set("")             # (this refills the list)
                 self.fill_uploads()
                 self.select_upload(pid)
-        else:
+        else:                                    # the Builder
             r = self.chosen_upload() if hasattr(self, "up_tree") else None
             current = (folder_pid(self.folder) or "").upper() if self.folder else ""
             if r and r["pid"].upper() != current:
                 self.show_builder_person(r["pid"])
+        self.set_archive_button()
 
     # ----- folder and people -----
 
@@ -1673,10 +2004,16 @@ class App(tk.Tk):
         if not self.gen:
             return
         self.people = find_people(self.gen)
+        self.archived = find_archived(self.gen)
         self.fill_people()
         self.fill_uploads()
-        if self.folder:
+        if self.folder and self.folder.is_dir():
             self.pick_person(self.folder)
+        elif self.folder:
+            self.clear_person()                  # archived (or moved) since it was chosen
+        if self.archive_page:
+            self.archive_page.fill()
+        self.warn_duplicates()
         self.show_waiting_person()
 
     def stop_waiting(self):
@@ -1713,6 +2050,15 @@ class App(tk.Tk):
                                      "John Smith ABCD-123\n\nThe PID is on the person's page in FamilySearch.")
             self.research_entry.focus_set()
             return
+        back = [pid for pid in pids if self.is_archived(pid) and not self.person_folder(pid, archived=False)]
+        if back:
+            folder = self.person_folder(back[0])
+            if not messagebox.askyesno(APP, f"{folder.name} is in the archive.\n\nRestore them to Family Research "
+                                            "Logs first? (Otherwise Claude would make a second folder.)"):
+                self.status_var.set("Research cancelled. Nothing was sent to Claude.")
+                return
+            if not self.restore_person(back[0], ask=False):
+                return
         if "://" in text or "www." in text:   # a pasted FamilySearch link: keep the name, use the PID
             text = " ".join([w for w in text.split() if "://" not in w and "www." not in w] + sorted(pids))
         # the countries and sites are chosen here, so Claude doesn't have to ask
@@ -1815,7 +2161,8 @@ class App(tk.Tk):
             return
         if self.nb.select() in (str(self.up_tab), str(self.stats_tab)):
             self.fill_uploads()                    # show upload dates Claude added to the tracker meanwhile
-        if [p.name for p in find_people(self.gen)] != [p.name for p in self.people]:
+        if ([p.name for p in find_people(self.gen)] != [p.name for p in self.people]
+                or [p.name for p in find_archived(self.gen)] != [p.name for p in self.archived]):
             self.refresh()                         # also chooses the person sent to Claude, once they're in
         elif self.folder and self.folder.is_dir():
             chosen = self.data_cb.get()
@@ -1840,9 +2187,11 @@ class App(tk.Tk):
         else:
             self.shown = [p for p in self.people
                           if all(w in f"{p.parent.name} {p.name}".lower() for w in words)]
+        # by surname, then given names, shown "Surname, Given  PID"
+        self.shown.sort(key=lambda p: surname_key(person_name(p), folder_pid(p) or ""))
         self.people_lb.delete(0, "end")
         for p in self.shown:
-            self.people_lb.insert("end", f"{p.name}    ·  {p.parent.name}")
+            self.people_lb.insert("end", f"{last_first(person_name(p))}  {folder_pid(p) or ''}    ·  {p.parent.name}")
         if not self.shown and self.people:
             self.people_lb.insert("end", "No one matches. Click Clear to see everyone.")
             self.people_lb.itemconfig(0, foreground="gray")
@@ -1869,7 +2218,7 @@ class App(tk.Tk):
         self.data_cb["values"] = [p.name for p in self.data_files] or ["(no data_ file)"]
         self.data_cb.current(0)
         if len(self.data_files) > 1:
-            self.data_row.pack(fill="x", before=self.btns)
+            self.data_row.pack(fill="x", before=self.ask_row)
         else:
             self.data_row.pack_forget()
         self.name_var.set(folder.name)
@@ -1941,6 +2290,154 @@ class App(tk.Tk):
                   self.b_upstory: self.folder and folder_pid(self.folder) and old_files(self.folder, "Story_", (".pdf",))}
         for b, ok in states.items():
             b.state(["!disabled"] if ok and not self.busy else ["disabled"])
+        self.set_archive_button()
+
+    # ----- the archive -----
+
+    def person_folder(self, pid, archived=True):
+        """The person's folder in Family Research Logs, else (with archived) in the archive, or None."""
+        pid = str(pid or "").upper()
+        places = self.people + (self.archived if archived else [])
+        return next((p for p in places if (folder_pid(p) or "").upper() == pid), None)
+
+    def is_archived(self, pid):
+        pid = str(pid or "").upper()
+        return any((folder_pid(p) or "").upper() == pid for p in self.archived)
+
+    def clear_person(self):
+        """No one chosen in the Builder (the chosen person was moved to the archive)."""
+        self.folder, self.data_files, self.eval_files, self.skipped = None, [], [], []
+        self.people_lb.selection_clear(0, "end")
+        self.name_var.set("")
+        self.info_var.set("")
+        self.data_cb["values"] = []
+        self.data_cb.set("")
+        self.data_row.pack_forget()
+        self.files_lb.delete(0, "end")
+        self.set_buttons()
+
+    def warn_duplicates(self):
+        """Warn once about anyone with a folder both in Family Research Logs and in the archive: usually
+        an old copy that came back from the USB drive."""
+        live = {(folder_pid(p) or "").upper(): p for p in self.people}
+        dups = [(live[k], p) for p in self.archived if (k := (folder_pid(p) or "").upper()) in live]
+        new = {str(a) for a, _ in dups} - self._dup_warned
+        if not new:
+            return
+        self._dup_warned |= new
+        lines = "\n".join(f"  {a.name}" for a, _ in dups)
+        messagebox.showwarning(APP, "These people have a folder in Family Research Logs and another in the "
+                                    f"archive:\n\n{lines}\n\nThis usually means an old copy came back from the "
+                                    "USB drive. Open both folders (Show Archive opens the archived one), "
+                                    "keep the newer one and delete or move the other.")
+
+    def archive_due(self, r):
+        """True when the chosen person's work is finished: log and story both uploaded (a green row),
+        the Final Note added in FamilySearch, and their folder still in Family Research Logs.
+        A person in "XXNot in my line" can be archived at any time: none of the three is needed.
+        A person with no tracker row is never archived, as there is no row to hold the Archived date."""
+        if not r or self.person_folder(r["pid"], archived=False) is None:
+            return False
+        if any(st[1] == "? Not in tracker" for st in r.get("states", {}).values()):
+            return False
+        if r.get("notline"):
+            return True
+        return self.row_colour(r) == "done" and bool(r.get("final_note"))
+
+    def toggle_rebuild(self, save=True):
+        """Show or hide the Rebuild buttons (the "Show rebuild tools" tick box on the Builder)."""
+        if self.show_rebuild.get():
+            self.rebuild_box.pack(fill="x", pady=(0, 6), after=self.btns)
+        else:
+            self.rebuild_box.pack_forget()
+        if save:
+            save_settings(show_rebuild=self.show_rebuild.get())
+
+    def current_pid(self):
+        """The person chosen on the open tab: the Upload Status row, or the Builder's person. None elsewhere."""
+        tab = self.nb.select()
+        if tab == str(self.up_tab):
+            r = self.chosen_upload()
+            return r and r["pid"]
+        if tab == str(self.nb.tabs()[0]):
+            return self.folder and folder_pid(self.folder)
+        return None
+
+    def set_archive_button(self):
+        """The Archive button at the top right shows only when a person is chosen and their log and story
+        are both uploaded and their Final Note is added, or when the person is in "XXNot in my line". Never for a person with no tracker row."""
+        if not hasattr(self, "b_archive"):
+            return
+        pid = self.current_pid()
+        r = pid and next((x for x in self.up_rows if x["pid"].upper() == pid.upper()), None)
+        if self.archive_due(r):
+            if not self.b_archive.winfo_manager():
+                self.b_archive.pack(side="right")
+            self.b_archive.state(["disabled"] if self.busy else ["!disabled"])
+        else:
+            self.b_archive.pack_forget()
+
+    def archive_current(self):
+        pid = self.current_pid()
+        if pid:
+            self.archive_person(pid)
+
+    def _can_move(self):
+        if self.busy or not self.gen:
+            return False
+        problem = archive_problem(self.gen)
+        if problem:
+            messagebox.showinfo(APP, f"{problem}\n\nPeople can be archived and restored only on the computer "
+                                     "with the main Genealogy folder, so the archive stays off the USB drive.")
+            return False
+        return not self.tracker_open()
+
+    def archive_person(self, pid):
+        """Move the person's folder to the archive beside the Genealogy folder and record the date."""
+        folder = self.person_folder(pid, archived=False)
+        if not folder or not self._can_move():
+            return False
+        r = next((x for x in self.up_rows if x["pid"].upper() == pid.upper()), None)
+        if not self.archive_due(r):            # log, story and Final Note done (or Not in my line)
+            return False
+        dest_root = archive_logs(self.gen)
+        if not messagebox.askyesno(APP, f"Move {folder.name} to the archive?\n\n{dest_root / folder.parent.name}"
+                                        f"\n\nIt leaves the Genealogy folder, so it is no longer copied to the USB "
+                                        f"drive. Restore brings it back."):
+            return False
+        try:
+            dest = move_person(folder, dest_root)
+        except (Stop, OSError) as e:
+            messagebox.showerror(APP, f"{folder.name} was not archived.\n\n{e}")
+            return False
+        self.say(f"\nArchived {folder.name} → {dest}\n")
+        mark_upload(self.gen, folder_pid(folder), "archived", "yes", Writer(self.q))
+        self.refresh()
+        self.select_upload(pid)
+        self.status_var.set(f"Archived {folder.name}.")
+        return True
+
+    def restore_person(self, pid, ask=True):
+        """Move the person's folder back from the archive to Family Research Logs."""
+        folder = next((p for p in self.archived if (folder_pid(p) or "").upper() == str(pid).upper()), None)
+        if not folder or not self._can_move():
+            return False
+        dest_root = self.gen / "Family Research Logs"
+        if ask and not messagebox.askyesno(APP, f"Restore {folder.name} to Family Research Logs?\n\n"
+                                                f"{dest_root / folder.parent.name}"):
+            return False
+        try:
+            dest = move_person(folder, dest_root)
+        except (Stop, OSError) as e:
+            messagebox.showerror(APP, f"{folder.name} was not restored.\n\n{e}")
+            return False
+        self.say(f"\nRestored {folder.name} → {dest}\n")
+        mark_upload(self.gen, folder_pid(folder), "archived", "no", Writer(self.q))
+        self.refresh()
+        self.show_builder_person(pid)
+        self.select_upload(pid)
+        self.status_var.set(f"Restored {folder.name} to Family Research Logs.")
+        return True
 
     # ----- running jobs -----
 

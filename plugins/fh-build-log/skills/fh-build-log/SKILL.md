@@ -16,6 +16,7 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
 
 - Folder: Genealogy/Family Research Logs/<Surname> Family/<Full Name> <PID>/ (e.g. Genealogy/Family Research Logs/Smith Family/John Smith ABCD-123/). All family folders go in Family Research Logs, never at the top of Genealogy.
 - If the relationship check found no relationship, use Genealogy/Family Research Logs/XXNot in my line/<Full Name> <PID>/ instead.
+- **Archived people.** If the person's folder is not in Family Research Logs, look in the archive beside the Genealogy folder: `Genealogy Archive/Family Research Logs/<Surname> Family/<Full Name> <PID>/` (only on the computer with the main copy). If it is there, stop and ask the user to restore them first (Restore on the app's Show Archive tab). Never make a second folder for them.
 - Log file: Log_<Full Name>, <birth year>–<death year>. Example: Log_Mary Ann Smith, 1859–1925.
 - Women: maiden (birth) name only. Never add a married name in parentheses, in any name, file name, heading, header, footer or Memory title.
 - Unknown birth year: "abt 1874". No death year: "–present" for a living person, "–unknown" when unknown, "–abt <year>" when estimated. Never use "?" in a file name.

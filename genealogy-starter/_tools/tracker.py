@@ -16,6 +16,21 @@ The Name column holds the person's name without any married name in parentheses
 ("Ellen Brown", not "Ellen Brown (Taylor)"); a trailing "(…)" in tracker_entry's Name is dropped.
 Married names are not used anywhere: not in names, file names, headings or Memory titles."""
 import sys, json, openpyxl, copy, re
+
+
+def save_safely(wb, path):
+    """Save to a hidden file beside the tracker first, then put it in place, so a save that fails
+    halfway (a crash, a full disk) leaves the old tracker as it was instead of an empty file."""
+    import os
+    from pathlib import Path as _P
+    path = _P(path)
+    tmp = path.with_name(".saving_" + path.name)
+    try:
+        wb.save(tmp)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
 wb = openpyxl.load_workbook(sys.argv[1]); ws = wb['Tracker']
 e = json.load(open(sys.argv[2], encoding='utf-8'))['tracker_entry']
 for old in ('Story (Y/N)', 'Family Evaluation', 'Evaluation date'):   # retired columns
@@ -40,4 +55,4 @@ for ci, h in enumerate(head, 1):
     c = ws.cell(row, ci, e.get(h, ''))
     if row > 2:
         c._style = copy.copy(ws.cell(2, ci)._style)
-wb.save(sys.argv[1]); print('tracker row', row, '(new)' if new else '(updated)')
+save_safely(wb, sys.argv[1]); print('tracker row', row, '(new)' if new else '(updated)')

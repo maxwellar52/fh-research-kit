@@ -125,6 +125,7 @@ If anything is missing, stop before doing any work. Do not run part of the skill
 
 7. **Save.** Write the findings to json_data/data_<Full Name>.json in the person's folder, with the date on the header line.
    - **Folder** (create it if needed, reusing an existing surname folder): `Genealogy/Family Research Logs/<Surname> Family/<Full Name> <PID>/`. If step 1 found no relationship, use `Genealogy/Family Research Logs/XXNot in my line/<Full Name> <PID>/`. A spouse related by marriage goes under their own surname's Family folder. Never add a married name in parentheses to a name: not in folder, file or JSON names, nor in `name`, `file`, `header_line` or `footer`.
+   - **Archived people.** If the person's folder is not in Family Research Logs, look in the archive beside the Genealogy folder: `Genealogy Archive/Family Research Logs/<Surname> Family/<Full Name> <PID>/` (only on the computer with the main copy). If it is there, stop and ask the user to restore them first (Restore on the app's Show Archive tab). Never make a second folder for them.
    - **Fields** (the build scripts read exactly these; tables are lists of rows):
      - `name`, `pid`, `birth`, `death`, `burial`, `research_date`, `places`, `countries_selected`, `sites_selected`
      - `file`: "Log_<Full Name>, <birth year>–<death year>" (name and date rules as in fh-build-log)

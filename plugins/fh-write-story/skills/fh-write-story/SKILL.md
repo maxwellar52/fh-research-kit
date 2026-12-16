@@ -32,6 +32,7 @@ Run this only when the user asks for the story: the app's Write Story button, or
 
 ## Build and save
 
+- **Archived people.** If the person's folder is not in Family Research Logs, look in the archive beside the Genealogy folder: `Genealogy Archive/Family Research Logs/<Surname> Family/<Full Name> <PID>/` (only on the computer with the main copy). If it is there, stop and ask the user to restore them first (Restore on the app's Show Archive tab). Never make a second folder for them.
 - The `story` section of the data JSON holds: `file` ("Story_<Full Name>, <years>"), `title_line`, `header_line`, `relationship`, `living` (true/false), `written` (date), `footer` ("… (rev. N)" after the first version), `sections` [[heading, [paragraph, …]], …], `open_questions` [text, …], `context_sources` {"C1": [short title, URL, note], …} and, for sources from another person's log, `related_sources` {"KEY": [short title, URL, note]}.
 - Cite inside the text with markers: `{S12}` is source 12 in this person's log, `{C1}` a context source, `{KEY}` a related source. story.py numbers the notes in order of first use and reuses a number when a source is cited again.
 - Build from Genealogy/_tools (don't open the scripts to learn their options; these commands are complete):

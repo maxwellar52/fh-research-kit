@@ -18,15 +18,17 @@ from pathlib import Path
 
 GEN = Path(__file__).resolve().parent.parent
 LOGS = GEN / "Family Research Logs"
+ARCHIVE_LOGS = GEN.parent / "Genealogy Archive" / "Family Research Logs"   # people moved out by the app
 WIDTH = 72          # longest line in the note body
 INDENT = "   "      # lines up with the first word after "1. "
 
 
 def find_folder(pid):
     pid = pid.upper()
-    for p in LOGS.glob("*/*"):
-        if p.is_dir() and not p.name.startswith("._") and p.name.upper().endswith(" " + pid):
-            return p
+    for root in (LOGS, ARCHIVE_LOGS):
+        for p in root.glob("*/*"):
+            if p.is_dir() and not p.name.startswith("._") and p.name.upper().endswith(" " + pid):
+                return p
     return None
 
 

@@ -21,6 +21,21 @@ Running it again is safe: anything already moved is skipped.
 """
 import argparse, datetime, json, os, re, shutil, sys, zipfile
 
+
+def save_safely(wb, path):
+    """Save to a hidden file beside the tracker first, then put it in place, so a save that fails
+    halfway (a crash, a full disk) leaves the old tracker as it was instead of an empty file."""
+    import os
+    from pathlib import Path as _P
+    path = _P(path)
+    tmp = path.with_name(".saving_" + path.name)
+    try:
+        wb.save(tmp)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
 DEST_NAME = "Family Research Logs"
 README = ("This folder will contain or contains all Family folders created from running the "
           "fh-research-sources skill or other plugins that modify these Family folders.\n\n"
@@ -164,7 +179,7 @@ def main():
         c.value = new
         log.append(f"Tracker {c.coordinate}: {old} -> {new}")
     if cell_changes:
-        wb.save(tracker)
+        save_safely(wb, tracker)
 
     with open(os.path.join(root, "_tools", "organize_log.txt"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(log) + "\n")

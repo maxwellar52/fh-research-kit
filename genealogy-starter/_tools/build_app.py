@@ -154,7 +154,27 @@ def build():
         print("\nDone:", OUT / APP / f"{APP}.exe")
 
 
+def app_running():
+    """True if FH Research Builder is open. Rebuilding replaces the files the open app still loads
+    parts of itself from, so it can quit in the middle of a job (on 15 Dec 2026 that emptied the
+    tracker while a person was being archived)."""
+    import subprocess
+    try:
+        if sys.platform == "darwin":
+            r = subprocess.run(["pgrep", "-f", f"{APP}.app/Contents/MacOS"], capture_output=True, text=True)
+            return bool(r.stdout.strip())
+        if os.name == "nt":
+            r = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {APP}.exe"], capture_output=True, text=True)
+            return f"{APP}.exe".lower() in r.stdout.lower()
+    except OSError:
+        pass
+    return False
+
+
 if __name__ == "__main__":
+    if app_running():
+        sys.exit(f"{APP} is open. Quit it first, then build again: rebuilding while it is open "
+                 "can make it quit in the middle of a job.")
     check_python()
     install_missing()
     build()

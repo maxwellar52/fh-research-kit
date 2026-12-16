@@ -33,9 +33,26 @@ from pathlib import Path
 
 import openpyxl
 
+
+def save_safely(wb, path):
+    """Save to a hidden file beside the tracker first, then put it in place, so a save that fails
+    halfway (a crash, a full disk) leaves the old tracker as it was instead of an empty file."""
+    import os
+    from pathlib import Path as _P
+    path = _P(path)
+    tmp = path.with_name(".saving_" + path.name)
+    try:
+        wb.save(tmp)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 LOGS = ROOT / "Family Research Logs"
+ARCHIVE_LOGS = ROOT.parent / "Genealogy Archive" / "Family Research Logs"   # people the app archived
+ALL_LOGS = [LOGS] + ([ARCHIVE_LOGS] if ARCHIVE_LOGS.is_dir() else [])
 TRACKER = ROOT / "_AAResearch_Tracker.xlsx"
 URL = "https://www.familysearch.org/tree/person/details/"
 PID_RE = re.compile(r"^[0-9A-Z]{4}-[0-9A-Z]{2,4}$")
@@ -131,7 +148,7 @@ def fix_people(path, old, new, date, apply):
             c.value = c.value.replace(old, new)
             if c.hyperlink:
                 c.hyperlink = c.value
-        wb.save(path)
+        save_safely(wb, path)
     return changes
 
 
@@ -166,7 +183,7 @@ def fix_tracker(old, new, apply):
             if apply:
                 ws.cell(r, col[h]).value = v.replace(old, new)
     if apply:
-        wb.save(TRACKER)
+        save_safely(wb, TRACKER)
     return changes
 
 
@@ -174,29 +191,29 @@ def main():
     old, new, apply, date = args()
     report = []
     renamed = []
-    for folder in sorted(LOGS.glob(f"*/* {old}")):
+    for folder in sorted(f for logs in ALL_LOGS for f in logs.glob(f"*/* {old}")):
         if folder.is_dir():
             target = folder.with_name(folder.name[: -len(old)] + new)
             if target.exists():
-                report.append(f"CLASH: {target.relative_to(ROOT)} already exists; {folder.name} not renamed")
+                report.append(f"CLASH: {target.relative_to(ROOT.parent)} already exists; {folder.name} not renamed")
                 continue
-            report.append(f"Rename folder {folder.relative_to(ROOT)} → {target.name}")
+            report.append(f"Rename folder {folder.relative_to(ROOT.parent)} → {target.name}")
             renamed.append(target)
             if apply:
                 folder.rename(target)
-    for path in sorted(LOGS.rglob("json_data/*.json")):
+    for path in sorted(f for logs in ALL_LOGS for f in logs.rglob("json_data/*.json")):
         if path.name.startswith("._") or "Superseded" in path.parts:
             continue
         ch = fix_json(path, old, new, date, apply)
         if ch:
-            report.append(f"\n{path.relative_to(ROOT)}")
+            report.append(f"\n{path.relative_to(ROOT.parent)}")
             report += ["  " + c for c in ch]
-    for path in sorted(LOGS.rglob("People in * story.xlsx")):
+    for path in sorted(f for logs in ALL_LOGS for f in logs.rglob("People in * story.xlsx")):
         if path.name.startswith("._") or "Superseded" in path.parts:
             continue
         ch = fix_people(path, old, new, date, apply)
         if ch:
-            report.append(f"\n{path.relative_to(ROOT)}")
+            report.append(f"\n{path.relative_to(ROOT.parent)}")
             report += ["  " + c for c in ch]
     ch = fix_tracker(old, new, apply)
     if ch:

@@ -6,11 +6,17 @@ Usage (from Genealogy/_tools):
   python3 upload_status.py <PID> <log|story|evaluation> rebuilt           # a new version was just made
   python3 upload_status.py <PID> <log|story|evaluation> no                # not uploaded
   python3 upload_status.py <PID> note uploaded [date]                     # the Final Note was added
+  python3 upload_status.py <PID> archived yes [date]                      # the folder was moved to the archive
+  python3 upload_status.py <PID> archived no                              # restored from the archive
 Add --tracker <path> to use another tracker file.
 
 "note" sets the "Final Note" column: the date the Final Note was added in FamilySearch (the
 upload-final-note skill runs it). Once it holds a date, the app hides the Upload Final Note button,
 because the note is added only once.
+
+"archived" sets the "Archived" column: the date the person's folder was moved to the archive
+(Genealogy Archive/Family Research Logs, beside the Genealogy folder), empty once restored. The app's
+Archive and Restore buttons run it. The Folder column keeps the same path in both places.
 
 The columns are "Log uploaded", "Story uploaded" and "Evaluation uploaded" in _AAResearch_Tracker.xlsx
 (added at the right if missing). Values: a date such as "3 Dec 2026" (uploaded), "No",
@@ -27,8 +33,23 @@ import re
 import sys
 from pathlib import Path
 
+
+def save_safely(wb, path):
+    """Save to a hidden file beside the tracker first, then put it in place, so a save that fails
+    halfway (a crash, a full disk) leaves the old tracker as it was instead of an empty file."""
+    import os
+    from pathlib import Path as _P
+    path = _P(path)
+    tmp = path.with_name(".saving_" + path.name)
+    try:
+        wb.save(tmp)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
 COLUMNS = {"log": "Log uploaded", "story": "Story uploaded", "evaluation": "Evaluation uploaded",
-           "note": "Final Note"}
+           "note": "Final Note", "archived": "Archived"}
 TRACKER = Path(__file__).resolve().parent.parent / "_AAResearch_Tracker.xlsx"
 
 
@@ -39,6 +60,12 @@ def today():
 
 def new_value(current, action, date=None, kind=None):
     cur = str(current or "").strip()
+    if kind == "archived":                    # yes: archived today (or on date); no: restored
+        if action in ("yes", "uploaded"):
+            return date or today()
+        if action == "no":
+            return None
+        raise ValueError(f"unknown action {action!r}: use yes or no")
     if action == "uploaded":
         return date or today()
     if action == "no":
@@ -69,11 +96,12 @@ def set_status(pid, kind, action, date=None, tracker=TRACKER):
         raise SystemExit(f"No tracker row with PID {pid}. Run tracker.py for this person first.")
     old = ws.cell(row, ci).value
     value = new_value(old, action, date, kind.lower())
-    c = ws.cell(row, ci, value)
+    c = ws.cell(row, ci)
+    c.value = value                           # ws.cell(row, ci, None) would leave the old value
     if row > 2:
         c._style = copy.copy(ws.cell(2, ci)._style)
-    wb.save(tracker)
-    print(f"tracker row {row}: {col} = {value}" + (f" (was {old})" if old and old != value else ""))
+    save_safely(wb, tracker)
+    print(f"tracker row {row}: {col} = {value or '(empty)'}" + (f" (was {old})" if old and old != value else ""))
     return value
 
 
