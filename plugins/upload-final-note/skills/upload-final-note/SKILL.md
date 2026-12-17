@@ -7,7 +7,7 @@ description: "Add the Final Note (an Alert Note pointing readers to the Research
 
 > **Setup:** `<Researcher Name>` means the `researcher_name` in `genealogy_config.json` in the root of your Genealogy folder. Never tag, name or list that person in stories or People lists.
 
-The app's Upload Status tab shows an "Upload Final Note" button when the chosen person's row is green (log and story both uploaded to Memories). It sends "add the final note for (Full Name) (PID) to FamilySearch". The user's request is their approval to add this one Note to that person. This is the only tree change this skill makes.
+The app's Builder tab shows an "Upload Final Note" button at the end of the "Ask Claude to:" row when the chosen person's Upload Status row is green (log and story both uploaded to Memories). It sends "add the final note for (Full Name) (PID) to FamilySearch". The user's request is their approval to add this one Note to that person. This is the only tree change this skill makes.
 
 ## 1. Check the files and the tracker
 

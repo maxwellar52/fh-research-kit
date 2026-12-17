@@ -1394,6 +1394,9 @@ class App(tk.Tk):
         self.b_upstory = BlueButton(ask, text="Upload Story", command=lambda: self.ask_claude("upload_story"))
         for b in (self.b_rerun, self.b_write, self.b_family, self.b_upload, self.b_upstory):
             b.pack(side="left", padx=(0, 6))
+        # at the end of the row, only when the person's tracker row is green (log and story both uploaded)
+        # and the Final Note is not yet added: ask Claude to add the Final Note in FamilySearch
+        self.b_final_note = BlueButton(ask, text="Upload Final Note", command=self.upload_final_note)
         # the Ask Claude row comes first, then Open Folder / Open in FS / Show rebuild tools, then the Rebuild row
         self.btns.pack_forget()
         self.btns.pack(fill="x", pady=(0, 8), after=self.ask_row)
@@ -1494,8 +1497,6 @@ class App(tk.Tk):
         self.b_mark_open.pack(side="left", padx=(0, 6))
         self.b_mark_fs = BlueButton(marks, text="Open in FS", command=self.open_upload_fs)
         self.b_mark_fs.pack(side="left", padx=(0, 6))
-        # only for a green row (log and story both uploaded): ask Claude to add the Final Note in FamilySearch
-        self.b_final_note = BlueButton(marks, text="Upload Final Note", command=self.upload_final_note)
         # only with Show: "Not known": after checking FamilySearch, record the story as uploaded on its Story date
         self.b_story_checked = BlueButton(marks, text="Checked: Mark Story with Story Date",
                                           command=self.mark_story_checked)
@@ -1823,13 +1824,7 @@ class App(tk.Tk):
             self.b_mark_open.state(["!disabled"] if r else ["disabled"])
         if hasattr(self, "b_mark_fs"):
             self.b_mark_fs.state(["!disabled"] if r else ["disabled"])
-        if hasattr(self, "b_final_note"):
-            if self.final_note_due(r):
-                if not self.b_final_note.winfo_manager():
-                    self.b_final_note.pack(side="left", padx=(0, 6), after=self.b_mark_fs)
-            else:
-                self.b_final_note.pack_forget()
-            self.b_final_note.state(["disabled"] if self.busy else ["!disabled"])
+        self.set_final_note_button()
         self.set_archive_button()
         if hasattr(self, "b_story_checked"):
             if self.up_show.current() == self.SHOW_NOT_KNOWN:   # Show: Not known (check in FamilySearch)
@@ -1899,14 +1894,55 @@ class App(tk.Tk):
         and the note is added only once, so the button then stays hidden."""
         return bool(r) and self.row_colour(r) == "done" and not r.get("final_note")
 
+    def builder_upload_row(self):
+        """The tracker row (from Upload Status) of the person chosen on the Builder, or None."""
+        pid = self.folder and folder_pid(self.folder)
+        return pid and next((x for x in getattr(self, "up_rows", []) if x["pid"].upper() == pid.upper()), None)
+
+    def set_final_note_button(self):
+        """The Upload Final Note button at the end of the Builder's Ask Claude row shows only when the
+        Builder's person has a green row (log and story both uploaded) and no Final Note date yet."""
+        if not hasattr(self, "b_final_note"):
+            return
+        if self.final_note_due(self.builder_upload_row()):
+            if not self.b_final_note.winfo_manager():
+                self.b_final_note.pack(side="left", padx=(0, 6), after=self.b_upstory)
+                self.after_idle(self.fit_ask_row)
+            self.b_final_note.state(["disabled"] if self.busy else ["!disabled"])
+        else:
+            self.b_final_note.pack_forget()
+
+    def fit_ask_row(self):
+        """Make room for the whole Ask Claude row once Upload Final Note joins it: first take the space
+        from the people list (down to the width it needs), then widen the window for the rest, never past
+        the screen, keeping the people list at its width so all the new room goes to the right side."""
+        self.update_idletasks()
+        right, panes = self.ask_row.master, self.ask_row.master.master
+        if right.winfo_width() <= 1:          # the window is not on screen yet: try again shortly
+            self.after(100, self.fit_ask_row)
+            return
+        need = self.ask_row.winfo_reqwidth() + 4 - right.winfo_width()
+        if need <= 0 or not self.b_final_note.winfo_manager():
+            return
+        left = panes.panes()[0]
+        left_w = panes.nametowidget(left).winfo_width()
+        left_min = panes.nametowidget(left).winfo_reqwidth()
+        take = min(need, max(0, left_w - left_min))
+        left_w -= take
+        need -= take
+        if need > 0 and self.state() == "normal":
+            w = min(self.winfo_width() + need, self.winfo_screenwidth() - self.winfo_rootx())
+            self.geometry(f"{w}x{self.winfo_height()}")
+            self.update_idletasks()
+        panes.sashpos(0, left_w)
+
     def upload_final_note(self):
         """Ask Claude to add the Final Note (an Alert Note pointing to the log and story Memories)
-        to the chosen person in FamilySearch. Only for a green row whose note is not yet added."""
-        r = self.chosen_upload()
+        to the Builder's person in FamilySearch. Only for a green row whose note is not yet added."""
+        r = self.builder_upload_row()
         if not self.final_note_due(r):
             return
-        folder = next((p for p in self.people if (folder_pid(p) or "").upper() == r["pid"].upper()), None)
-        who = folder.name if folder else f"{r['name']} {r['pid']}"
+        who = self.folder.name
         if not messagebox.askyesno(APP, f"Ask Claude to add the Final Note to {r['name']} ({r['pid']}) in "
                                         "FamilySearch?\n\nIt is an Alert Note pointing readers to the Research "
                                         "Log and Story in their Memories."):
@@ -2290,6 +2326,7 @@ class App(tk.Tk):
                   self.b_upstory: self.folder and folder_pid(self.folder) and old_files(self.folder, "Story_", (".pdf",))}
         for b, ok in states.items():
             b.state(["!disabled"] if ok and not self.busy else ["disabled"])
+        self.set_final_note_button()
         self.set_archive_button()
 
     # ----- the archive -----
