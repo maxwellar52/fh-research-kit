@@ -33,7 +33,7 @@ If anything is missing, stop before doing any work. Do not run part of the skill
   |---|---|
   | United States: records | Ancestry (ancestry.com), American Ancestors (americanancestors.org), Fold3 (fold3.com, military) |
   | United States: graves and newspapers | Find a Grave (findagrave.com), Newspapers.com (newspapers.com), Newspaper Archive (newspaperarchive.com), Chronicling America (loc.gov, free) |
-  | England and Wales | Ancestry (ancestry.com), Findmypast (findmypast.co.uk), GRO (gro.gov.uk, birth and death indexes), Newspapers.com (newspapers.com, UK papers) |
+  | England and Wales | Ancestry (ancestry.com), Findmypast (findmypast.co.uk), GRO (gro.gov.uk, birth and death indexes), Newspapers.com (newspapers.com, UK papers), Lancashire OPC (lan-opc.org.uk, Lancashire parish registers, free; only if the family lived in Lancashire) |
   | Scotland | ScotlandsPeople (scotlandspeople.gov.uk), Findmypast (findmypast.co.uk), Ancestry (ancestry.com) |
   | Ireland | IrishGenealogy.ie (irishgenealogy.ie, civil and church), Census of Ireland 1901/1911 (nationalarchives.ie), Findmypast (findmypast.ie), Ancestry (ancestry.com) |
   | France | Geneanet (geneanet.org), Filae (filae.com) |
@@ -46,6 +46,8 @@ If anything is missing, stop before doing any work. Do not run part of the skill
   | Australia: war and immigration | National Archives of Australia (recordsearch.naa.gov.au, service and immigration files, free), Australian War Memorial (awm.gov.au, rolls of honour and service, free) |
   | Australia: states and territories (1 of 2) | New South Wales (NSW) (https://www.nsw.gov.au/family-and-relationships/family-history-search, civil registration from 1856), Victoria (VIC) (https://www.bdm.vic.gov.au/research-and-family-history/search-your-family-history, from 1853), Queensland (QLD) (https://www.familyhistory.bdm.qld.gov.au/, from 1856*), Western Australia (WA) (https://www.wa.gov.au/organisation/department-of-justice/the-registry-of-births-deaths-and-marriages, from 1841) |
   | Australia: states and territories (2 of 2) | South Australia (SA) (https://www.genealogysa.org.au/, from 1842), Tasmania (TAS) (https://libraries.tas.gov.au/, from 1838), Northern Territory (NT) (https://nt.gov.au/law/bdm/search-births-deaths-and-marriages-records, from 1870), Australian Capital Territory (ACT) (https://www.accesscanberra.act.gov.au/, from 1930) |
+
+  **Lancashire OPC (lan-opc.org.uk) is searched only when the person or their family (parents, spouse, children) lived in Lancashire**, as shown by the tree, the attached sources or records found in this run (Lancashire includes places now in Greater Manchester, Merseyside and Cumbria's Furness and Cartmel). Even when it is ticked or "All sites for these countries" is chosen, skip it when no one in the family was in Lancashire and list it in Searches performed as "not searched – no Lancashire connection". When a Lancashire place turns up later in the run, go back and search it. Search the parish's baptisms, marriages and burials by name and years; it is free and needs no sign-in.
 
   \* Queensland was originally part of New South Wales. Some states also have church records predating civil registration.
 
@@ -108,6 +110,7 @@ If anything is missing, stop before doing any work. Do not run part of the skill
    | American Ancestors | https://www.americanancestors.org/search/database-search?firstname={first}&lastname={last}&fromyear={birth-5}&toyear={death}&location={state or country} |
    | Chronicling America | https://www.loc.gov/collections/chronicling-america/?q={first}+{last}&fa=location_state:{state, lower case} (searches can time out; one try) |
    | Australian state sites (NSW, VIC, QLD, WA, SA, TAS, NT, ACT) | use each site's own historical index search, by name and years; most show index entries free and sell certificates. Ryerson Index, Trove, National Archives of Australia and Australian War Memorial: use the form (no tested link yet) |
+   | Lancashire OPC | use the site's own search form (no tested link yet) by surname and years, or browse the parish once known; only when the family lived in Lancashire |
    | Newspaper Archive, Filae, ScotlandsPeople, IrishGenealogy.ie, Census of Ireland, Danish Family Search, Arkivalieronline, Archion, CompGen, ArkivDigital, Riksarkivet | use the form (no tested link yet) |
    | Matricula | no name index: browse the parish's church books once the parish is known; otherwise mark "not searched – parish unknown" |
    | Archion | paid pass needed to view images; if blocked, note "appears signed out" |

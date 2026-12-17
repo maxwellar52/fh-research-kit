@@ -617,7 +617,8 @@ SITES = [   # (country, [(list name, [(site, address and note)])]); a list name 
                                    ("Chronicling America", "loc.gov, free")])]),
     ("England and Wales", [
         ("", [("Ancestry", "ancestry.com"), ("Findmypast", "findmypast.co.uk"),
-              ("GRO", "gro.gov.uk, birth and death indexes"), ("Newspapers.com", "newspapers.com, UK papers")])]),
+              ("GRO", "gro.gov.uk, birth and death indexes"), ("Newspapers.com", "newspapers.com, UK papers"),
+              ("Lancashire OPC", "lan-opc.org.uk, Lancashire parish registers, free; only if the family lived in Lancashire")])]),
     ("Scotland", [
         ("", [("ScotlandsPeople", "scotlandspeople.gov.uk"), ("Findmypast", "findmypast.co.uk"),
               ("Ancestry", "ancestry.com")])]),
@@ -1397,6 +1398,13 @@ class App(tk.Tk):
         # at the end of the row, only when the person's tracker row is green (log and story both uploaded)
         # and the Final Note is not yet added: ask Claude to add the Final Note in FamilySearch
         self.b_final_note = BlueButton(ask, text="Upload Final Note", command=self.upload_final_note)
+        # if the row is ever too narrow for it (a small window or screen, larger fonts), the same button is
+        # shown on its own line just under the row instead, so it is never cut off
+        self.final_note_row = ttk.Frame(right)
+        self.b_final_note2 = BlueButton(self.final_note_row, text="Upload Final Note", command=self.upload_final_note)
+        self.b_final_note2.pack(side="left")
+        right.bind("<Configure>", lambda e: self.place_final_note(), add="+")
+        self.after(150, self.first_sash)
         # the Ask Claude row comes first, then Open Folder / Open in FS / Show rebuild tools, then the Rebuild row
         self.btns.pack_forget()
         self.btns.pack(fill="x", pady=(0, 8), after=self.ask_row)
@@ -1902,39 +1910,56 @@ class App(tk.Tk):
     def set_final_note_button(self):
         """The Upload Final Note button at the end of the Builder's Ask Claude row shows only when the
         Builder's person has a green row (log and story both uploaded) and no Final Note date yet."""
-        if not hasattr(self, "b_final_note"):
+        if not hasattr(self, "b_final_note2"):
             return
-        if self.final_note_due(self.builder_upload_row()):
-            if not self.b_final_note.winfo_manager():
-                self.b_final_note.pack(side="left", padx=(0, 6), after=self.b_upstory)
-                self.after_idle(self.fit_ask_row)
-            self.b_final_note.state(["disabled"] if self.busy else ["!disabled"])
-        else:
-            self.b_final_note.pack_forget()
+        self.place_final_note()
+        for b in (self.b_final_note, self.b_final_note2):
+            b.state(["disabled"] if self.busy else ["!disabled"])
 
-    def fit_ask_row(self):
-        """Make room for the whole Ask Claude row once Upload Final Note joins it: first take the space
-        from the people list (down to the width it needs), then widen the window for the rest, never past
-        the screen, keeping the people list at its width so all the new room goes to the right side."""
-        self.update_idletasks()
-        right, panes = self.ask_row.master, self.ask_row.master.master
-        if right.winfo_width() <= 1:          # the window is not on screen yet: try again shortly
-            self.after(100, self.fit_ask_row)
+    def place_final_note(self):
+        """Put Upload Final Note at the end of the Ask Claude row when the whole row fits on the right side;
+        otherwise on its own line just under the row, so it is never cut off. Hidden when not due."""
+        if not hasattr(self, "b_final_note2"):
             return
-        need = self.ask_row.winfo_reqwidth() + 4 - right.winfo_width()
-        if need <= 0 or not self.b_final_note.winfo_manager():
+        right = self.ask_row.master
+        due = self.final_note_due(self.builder_upload_row())
+        inline = wrapped = False
+        if due:
+            row_w = self.ask_row.winfo_reqwidth()
+            if not self.b_final_note.winfo_manager():          # the width the row has with the button in it
+                row_w += self.b_final_note.winfo_reqwidth() + 6
+            wrapped = right.winfo_width() > 1 and row_w > right.winfo_width()
+            inline = not wrapped
+        if inline and not self.b_final_note.winfo_manager():
+            self.b_final_note.pack(side="left", padx=(0, 6), after=self.b_upstory)
+        elif not inline and self.b_final_note.winfo_manager():
+            self.b_final_note.pack_forget()
+        if wrapped and not self.final_note_row.winfo_manager():
+            self.final_note_row.pack(fill="x", pady=(0, 8), after=self.ask_row)
+        elif not wrapped and self.final_note_row.winfo_manager():
+            self.final_note_row.pack_forget()
+
+    def first_sash(self):
+        """When the window first opens, start the people list at the width it needs, so the right side has
+        all the rest and the whole Ask Claude row, Upload Final Note included, fits at the default size.
+        If it still would not fit, widen the window once (never past the screen)."""
+        right = self.ask_row.master
+        panes = right.master
+        if panes.winfo_width() <= 1:                           # the window is not on screen yet
+            self.after(100, self.first_sash)
             return
-        left = panes.panes()[0]
-        left_w = panes.nametowidget(left).winfo_width()
-        left_min = panes.nametowidget(left).winfo_reqwidth()
-        take = min(need, max(0, left_w - left_min))
-        left_w -= take
-        need -= take
+        left = panes.nametowidget(panes.panes()[0])
+        left_w = left.winfo_reqwidth()
+        full = self.ask_row.winfo_reqwidth()
+        if not self.b_final_note.winfo_manager():
+            full += self.b_final_note.winfo_reqwidth() + 6
+        need = full + 4 - (panes.winfo_width() - left_w - 8)
         if need > 0 and self.state() == "normal":
-            w = min(self.winfo_width() + need, self.winfo_screenwidth() - self.winfo_rootx())
+            w = min(self.winfo_width() + need, self.winfo_screenwidth() - max(0, self.winfo_rootx()))
             self.geometry(f"{w}x{self.winfo_height()}")
             self.update_idletasks()
         panes.sashpos(0, left_w)
+        self.after_idle(self.place_final_note)
 
     def upload_final_note(self):
         """Ask Claude to add the Final Note (an Alert Note pointing to the log and story Memories)
