@@ -3,6 +3,11 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.6 (2026-12-17)
+
+- **Upload Final Note is on the Builder.** The button now sits at the end of the Builder's "Ask Claude to:" row. It shows when the chosen person's log and story are both uploaded and their Final Note isn't added yet. Before, it was on the Upload Status tab. The `upload-final-note` skill is updated to match.
+- **No more cut-off button.** When Upload Final Note appears, the Builder makes room for the whole row. It takes spare space from the people list first, then widens the window if needed, never past the edge of the screen.
+
 ## v1.5 (2026-12-16)
 
 - **Archive.** People whose work is finished can be moved out of the Genealogy folder with the new Archive button (top right). It shows once a person's log and story are both uploaded and their Final Note is added. People in "XXNot in my line" can be archived at any time. The archive is `Genealogy Archive/Family Research Logs` beside the Genealogy folder, and it is never copied to a USB drive. A new **Show Archive** tab lists archived people, with Open Folder, Open in FS and Restore. The skills and `final_note.py` look in the archive when a person isn't in Family Research Logs, and they ask you to Restore the person before working on them.
