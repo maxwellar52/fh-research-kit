@@ -7,9 +7,9 @@ description: "Upload a person's research log PDF to their FamilySearch Memories,
 
 > **Setup:** `<Researcher Name>` means the `researcher_name` in `genealogy_config.json` in the root of your Genealogy folder. Never tag, name or list that person in stories or People lists.
 
-Use this when the user says yes to uploading a research log, either when fh-build-log or rerun-ancestor-log asks, or when they ask directly. It covers a first upload and replacing an older log Memory after a re-run.
+Use this only when the user asks to upload a research log: the app's Upload Log button (it sends "upload the log for (Full Name) (PID) to FamilySearch Memories"), or a request in chat. fh-build-log and rerun-ancestor-log never offer it. It covers a first upload and replacing an older log Memory after a re-run.
 
-The user's yes is their approval to add this Memory. Ask again only if something differs from what they asked for (a different file, more than one older log Memory). Deleting an older Memory is permanent, so always ask before deleting one (step 5).
+The user's request is their approval to add this Memory. Ask again only if something differs from what they asked for (a different file, more than one older log Memory). Deleting an older Memory is permanent, so always ask before deleting one (step 5).
 
 ## 1. Find the file
 

@@ -17,22 +17,44 @@ A shortcut opens the app where it is, and keeps working after every rebuild.
 
 What the app does
 -----------------
-FH Research Builder is a window with buttons that builds research logs, stories, family
-evaluations and tracker rows from the data files Claude saves. The Rebuild buttons only remake
-files from that saved data. The Ask Claude buttons (Rerun Research, Write Story, Evaluate
-Family) send a request about the chosen person to Claude, which does the new work.
-The research itself is done by Claude. To start it, type a name and PID under the list
-and click Research in Claude: the app opens a new chat in the Claude desktop app and sends
-the request. On a Mac, the first time, the app opens System Settings > Privacy & Security >
-Accessibility: turn on FH Research Builder, then quit and reopen the app. If it can't send,
-it copies the request for you to paste.
+FH Research Builder is a window with buttons. It sends research and other requests to Claude,
+keeps track of what you have uploaded to FamilySearch, and builds research logs, stories,
+family evaluations and tracker rows from the data files Claude saves. The research itself is
+done by Claude.
 
-The window has two tabs at the top. Builder is the screen described above. Upload Status
-lists every person in the tracker, with whether their log, story and Family Evaluation are
-uploaded to FamilySearch Memories (a date), not uploaded, out of date (a newer version was
-made after the upload) or not known. Use Show to list only what still needs uploading, and
-the "Uploaded Today" buttons to record an upload you made yourself. Double-click a person
-to open them on the Builder tab.
+The window has four tabs at the top.
+
+Builder: pick a person in the list on the left.
+  - Research in Claude: type a name and PID under the list and click it. Tick the countries
+    the person lived in (and untick any sites you don't want), then click Start. The app opens
+    a new chat in the Claude desktop app and sends the request. On a Mac, the first time, the
+    app opens System Settings > Privacy & Security > Accessibility: turn on FH Research
+    Builder, then quit and reopen the app. If it can't send, it copies the request for you
+    to paste.
+  - Ask Claude to: Rerun Research, Write Story, Evaluate Family, Upload Log and Upload Story
+    send a request about the chosen person to Claude, which does the work. Upload Final Note
+    appears at the end of this row once the person's log and story are both uploaded and
+    the Final Note isn't added yet.
+  - Show rebuild tools: tick it to show Rebuild Research, Rebuild Story, Rebuild Evaluation
+    and Update Tracker. They only remake files from the data Claude saved.
+  - Archive (top right): appears when a person's log and story are both uploaded and their
+    Final Note is added, or for anyone in "XXNot in my line". It moves their folder to
+    "Genealogy Archive/Family Research Logs" beside the Genealogy folder, so it isn't copied
+    to the USB drive. Archiving works only on the computer with the main Genealogy folder.
+
+Upload Status: every person in the tracker, with whether their log, story and Family
+Evaluation are uploaded to FamilySearch Memories (a date), not uploaded, or not known, and
+when their Final Note was added. Rows are green when the log and story are both uploaded,
+blue for only the log, yellow for only the story and red for nothing. Use Show to filter the
+list, and the "Uploaded Today" buttons to record an upload you made yourself. An upload date
+is final: a later rebuild doesn't change it. Double-click a person to open them on the
+Builder tab.
+
+Show Archive: the archived people. Open Folder, Open in FS, and Restore (moves a person back
+to Family Research Logs).
+
+Statistics: counts of uploads, finished work (in the Builder and in the archive) and row
+colours.
 
 On a Mac the build signs the app with a certificate it makes once in your login keychain
 (FH Research Builder Signing), so the permission stays after a rebuild. The first build asks
@@ -53,6 +75,7 @@ Double-click the build file for your computer:
 The build file finds Python, installs what the app needs the first time, and builds the app.
 If Python isn't installed yet, it opens the python.org download page: install Python, then
 double-click the build file again. Run it again after updating the kit's scripts.
+Quit FH Research Builder first: the build won't replace the app while it is open.
 
 Build it on each kind of computer you use; a Mac can't make the Windows program.
 Keep this folder at the top of your Genealogy folder, so the app finds your research by itself.
