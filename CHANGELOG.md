@@ -3,6 +3,18 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.8 (2026-12-18)
+
+- **Guides brought up to date.** The install guide (Revision 33) and the Quick Start Guide now cover all nine skills, including `upload-final-note`; the app's four tabs (Builder, Upload Status, Show Archive and Statistics); Archive and Restore; the Show rebuild tools tick box; the Upload Log, Upload Story and Upload Final Note buttons; and the Research in Claude countries screen, with Australia. They also describe the current order: a log build stops there, and you upload the log and ask for the story when you're ready.
+- **README:** adds the `upload-final-note` skill and its install line, Australia, and the current steps. The upload skills now ask whether a living person's Memory should be Public or Private, instead of refusing it.
+- **App README.txt** describes the four tabs, the upload buttons and Archive.
+- **upload-log-memory** runs only when you ask, from the app's Upload Log button or a request in chat. fh-build-log and rerun-ancestor-log never offer it.
+
+## v1.7 (2026-12-17)
+
+- **FH Research Builder:** the "Upload Final Note" button is no longer cut off at the default window size. If the window is too narrow for it, it moves to a line under the "Ask Claude to:" row.
+- **fh-research-sources:** adds Lancashire OPC (lan-opc.org.uk), free Lancashire parish registers. It is searched only when the person or their family lived in Lancashire.
+
 ## v1.6 (2026-12-17)
 
 - **Upload Final Note is on the Builder.** The button now sits at the end of the Builder's "Ask Claude to:" row. It shows when the chosen person's log and story are both uploaded and their Final Note isn't added yet. Before, it was on the Upload Status tab. The `upload-final-note` skill is updated to match.
