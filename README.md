@@ -27,10 +27,11 @@ For every skill, script and setting, see the full guide: [How to Install and Run
 | `upload-story-memory` | Uploads a new story PDF to FamilySearch Memories and tags the people in it. |
 | `replace-story-memory` | Replaces a story that's already a Memory, keeping its tags. |
 | `upload-log-memory` | Uploads the research log PDF to the person's FamilySearch Memories, or replaces an older log Memory after a re-run. |
+| `upload-final-note` | Adds the Final Note in FamilySearch: an Alert Note pointing readers to the Research Log and Story Memories, once both are uploaded. |
 
-`genealogy-starter/` is the folder you copy to start your own Genealogy folder. It holds the scripts, the blank log template, an empty tracker, a starter `CLAUDE.md` with the working rules, and a fictional example data file.
+`genealogy-starter/` is the folder you copy to start your own Genealogy folder. It holds the scripts, the blank log template, an empty tracker, a starter `CLAUDE.md` with the working rules, a fictional example data file, and the build files for the FH Research Builder app (a window with buttons that sends requests to Claude, tracks what you've uploaded to FamilySearch, archives finished people and rebuilds files).
 
-Countries offered in `fh-research-sources`: United States, England and Wales, Scotland, Ireland, France, Denmark, Germany, Sweden and the Czech Republic. You pick countries, then either all their sites or individual ones.
+Countries offered in `fh-research-sources`: United States, England and Wales, Scotland, Ireland, France, Denmark, Germany, Sweden, the Czech Republic and Australia (with its states and territories). You pick countries, then either all their sites or individual ones, in chat or on the app's Research in Claude screen.
 
 ## What you need
 
@@ -89,6 +90,7 @@ Updates never touch your own `Genealogy` folder, because you copy `genealogy-sta
    /plugin install upload-story-memory@fh-research-kit
    /plugin install replace-story-memory@fh-research-kit
    /plugin install upload-log-memory@fh-research-kit
+   /plugin install upload-final-note@fh-research-kit
    ```
 
    To use the skills on claude.ai instead, zip each `plugins/<name>/skills/<name>` folder and upload it as a skill.
@@ -96,16 +98,16 @@ Updates never touch your own `Genealogy` folder, because you copy `genealogy-sta
 
 ## Using it
 
-1. Copy the person's name and PID from FamilySearch and ask Claude to research them. It runs `fh-research-sources` and asks which countries and sites to search.
-2. Say "Build the log". This runs `fh-build-log`.
-3. Answer "Yes" or "No" when asked whether to upload the log to FamilySearch Memories. "Yes" runs `upload-log-memory`.
-4. Answer "Yes" when asked about the story. This runs `fh-write-story`.
-5. Optional: say "Upload the story" to add it to FamilySearch Memories.
-6. After you fix the tree in FamilySearch, say "Fixed, run again". This runs `rerun-ancestor-log`, then asks whether to upload or replace the log Memory.
+1. Copy the person's name and PID from FamilySearch and ask Claude to research them, or use **Research in Claude** in the app. It runs `fh-research-sources`, asks which countries and sites to search (unless you ticked them in the app), then runs `fh-build-log` to build the log.
+2. Review the log and fix the tree in FamilySearch. Then say "Fixed, run again". This runs `rerun-ancestor-log`.
+3. When you're happy with the log, say "Upload the log" (or click **Upload Log** in the app). This runs `upload-log-memory`. Claude never offers it by itself.
+4. Say "Write the story" (or click **Write Story**). This runs `fh-write-story`. Stories are written only when you ask.
+5. Say "Upload the story" (or click **Upload Story**) to add it to FamilySearch Memories.
+6. Once the log and story are both in Memories, say "Add the final note" (or click **Upload Final Note**). This runs `upload-final-note`. Then the app's **Archive** button can move the finished person out of your Genealogy folder.
 
 ## Privacy
 
-Your Genealogy folder holds details of real people, some of them living. Keep it out of this repository and out of any public place. Logs and stories for living people are marked "LIVING – do not upload to Memories", and the upload skills refuse them.
+Your Genealogy folder holds details of real people, some of them living. Keep it out of this repository and out of any public place. Logs and stories for living people are marked "LIVING – ask Public or Private before uploading to Memories", and the upload skills ask you which to use.
 
 ## Trademark
 
