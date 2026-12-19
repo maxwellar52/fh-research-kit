@@ -1,10 +1,20 @@
-"""cleanup_superseded.py — delete every Superseded folder in the Genealogy folder,
-except Genealogy/_tools/Superseded (old script versions are kept).
+"""cleanup_superseded.py — trim every Superseded folder in the Genealogy folder down to
+ONE backup per file: the latest superseded copy, so there is always a previous version
+to back out to if something goes wrong. All older copies are deleted.
 
-With --guides it also deletes the old guide drafts inside _tools/Superseded (and its
-Documents subfolder): earlier copies of the install guide, the Quick Start Guide, the
-GitHub guide and the download guide. Everything else there is kept: tracker and data
-backups, old scripts, SKILL.md copies, the log template and CLAUDE.md.
+Copies of the same file are grouped by their name with the date and note taken off, e.g.
+    fh_app (2026-12-07).py, fh_app (2026-12-15g before birth year).py,
+    fh_app_before_related_filter_2026-12-08.py, fh_app_20261217_005650.py
+are all copies of fh_app.py, and only the newest is kept. "SKILL_fh-build-log_..." and
+"fh-build-log SKILL (...)" count as the same file. A .docx and a .pdf are kept apart
+(one of each). The newest is chosen by the date in the name (with its time or b/c/d
+letter), then by the file's modified time. A copy whose name says it is broken
+("emptied by failed save", "corrupt" ...) is not kept if there is another copy.
+
+The tracker (_AAResearch_Tracker.xlsx) keeps a history instead, because an error in it may
+not be noticed until after later saves: every backup from today and yesterday, plus the
+last good backup of each day for the past 14 days. The newest good backup is always kept,
+even if it is older than that.
 
 Works on Mac and Windows. By default the Genealogy
 folder is the one this script sits in (_tools/..), so it cleans whichever copy
@@ -14,52 +24,92 @@ Usage:
     python3 cleanup_superseded.py              # dry run: list what would be deleted
     python3 cleanup_superseded.py --apply      # delete them
     python3 cleanup_superseded.py --root "E:\\Genealogy" --apply   # another copy
-    python3 cleanup_superseded.py --guides            # dry run, also old guide drafts
-    python3 cleanup_superseded.py --guides --apply    # delete both
 
 On Windows use "py" or "python" in place of "python3".
 """
 import argparse
 import os
-import shutil
+import re
 import sys
 
-KEEP = os.path.join('_tools', 'Superseded')
-
-# Old guide drafts in _tools/Superseded that --guides deletes (file names start with these).
-GUIDE_PREFIXES = (
-    'how to install and run',
-    'quick start guide',
-    'github push and pull guide',
-    'how to download the familysearch research tool',
-    'how to download the family search research tool',
-)
-GUIDE_EXTS = ('.pdf', '.docx', '.md', '.html')
+# Where the date/note part of a backup name starts.
+CUT = re.compile(r'( \(|[ _]before(?![a-z])|[ _]20\d\d[-_]?\d\d)', re.IGNORECASE)
+# A backup whose name says it is broken is never chosen as the one to keep.
+BROKEN = re.compile(r'emptied|failed|broken|corrupt', re.IGNORECASE)
+# The tracker keeps a history (see above).
+TRACKER_KEY = ('aaresearch_tracker', '.xlsx')   # group_key drops the leading _
+TRACKER_ALL_DAYS = 2      # today and yesterday: keep every backup
+TRACKER_DAILY_DAYS = 14   # past 14 days: keep the last backup of each day
+DATE = re.compile(r'(20\d\d)-?(\d\d)-?(\d\d)(?:[-_](\d{4,6}))?([a-z])?(?![a-z])', re.IGNORECASE)
 
 
-def guide_drafts(keep_dir):
-    """Old guide files in _tools/Superseded and its subfolders."""
-    out = []
-    for dirpath, _dirs, files in os.walk(keep_dir):
+def group_key(fname):
+    """Name of the original file this backup is a copy of (lower case, with extension)."""
+    stem, ext = os.path.splitext(fname)
+    m = CUT.search(stem)
+    base = stem[:m.start()] if m else stem
+    base = base.strip(' _')
+    if base.upper() == 'SKILL':          # SKILL_fh-research-sources_... -> fh-research-sources SKILL
+        rest = stem[len('SKILL_'):]
+        m2 = CUT.search(rest)
+        base = (rest[:m2.start()] if m2 else rest).strip(' _') + ' SKILL'
+    elif base.upper().startswith('SKILL_'):
+        base = base[len('SKILL_'):] + ' SKILL'
+    return (base.lower(), ext.lower())
+
+
+def age_key(path):
+    """Sort key: newer is bigger."""
+    name = os.path.basename(path)
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
+    m = DATE.search(name)
+    if m:
+        y, mo, d, hm, letter = m.groups()
+        return (y + mo + d, (hm or '').ljust(6, '0'), (letter or '').lower(), mtime)
+    import time
+    return (time.strftime('%Y%m%d', time.localtime(mtime)), '', '', mtime)
+
+
+def tracker_keep(paths, good):
+    """Which tracker backups to keep (paths and good are sorted oldest first)."""
+    import datetime
+    today = datetime.date.today()
+    day = lambda n: (today - datetime.timedelta(days=n)).strftime('%Y%m%d')
+    keep = set(good[-1:] or paths[-1:])
+    all_from, daily_from = day(TRACKER_ALL_DAYS - 1), day(TRACKER_DAILY_DAYS - 1)
+    last_of_day = {}
+    for p in paths:
+        d = age_key(p)[0]
+        if d >= all_from:
+            keep.add(p)
+        elif d >= daily_from and p in good:
+            last_of_day[d] = p           # sorted oldest first, so the last one wins
+    keep.update(last_of_day.values())
+    return keep
+
+
+def plan(folder):
+    """Return (keep, delete) lists of file paths for one Superseded folder."""
+    groups = {}
+    for dirpath, _dirs, files in os.walk(folder):
         for f in files:
-            name = f[2:] if f.startswith('._') else f
-            low = name.lower()
-            if low.startswith(GUIDE_PREFIXES) and low.endswith(GUIDE_EXTS):
-                out.append(os.path.join(dirpath, f))
-    return sorted(out)
-
-
-def folder_size(path):
-    total, count = 0, 0
-    for dirpath, _dirs, files in os.walk(path):
-        for f in files:
-            try:
-                total += os.path.getsize(os.path.join(dirpath, f))
-                if not f.startswith('._'):
-                    count += 1
-            except OSError:
-                pass
-    return total, count
+            if f.startswith('._') or f == '.DS_Store':
+                continue
+            groups.setdefault(group_key(f), []).append(os.path.join(dirpath, f))
+    keep, delete = [], []
+    for paths in groups.values():
+        paths.sort(key=age_key)
+        good = [p for p in paths if not BROKEN.search(os.path.basename(p))]
+        if group_key(os.path.basename(paths[0])) == TRACKER_KEY:
+            kept = tracker_keep(paths, good)
+        else:
+            kept = {good[-1] if good else paths[-1]}
+        keep.extend(kept)
+        delete.extend(p for p in paths if p not in kept)
+    return sorted(keep), sorted(delete)
 
 
 def human(n):
@@ -69,14 +119,20 @@ def human(n):
         n /= 1024
 
 
+def remove(path):
+    os.remove(path)
+    dot = os.path.join(os.path.dirname(path), '._' + os.path.basename(path))
+    if os.path.exists(dot):              # macOS sidecar file on other drives
+        os.remove(dot)
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    ap = argparse.ArgumentParser(description='Delete Superseded folders (except _tools/Superseded).')
+    ap = argparse.ArgumentParser(description='Keep only the latest copy of each file in every Superseded folder.')
     ap.add_argument('--root', default=os.path.dirname(here),
                     help='Genealogy folder to clean (default: the folder above _tools)')
     ap.add_argument('--apply', action='store_true', help='actually delete (default is a dry run)')
-    ap.add_argument('--guides', action='store_true',
-                    help='also delete old guide drafts inside _tools/Superseded')
+    ap.add_argument('--guides', action='store_true', help=argparse.SUPPRESS)  # old option, now always on
     args = ap.parse_args()
 
     root = os.path.abspath(args.root)
@@ -86,67 +142,47 @@ def main():
         sys.exit(f'Stopped: {root} has no _tools folder or _AAResearch_Tracker.xlsx, '
                  'so it does not look like the Genealogy folder.')
 
-    keep = os.path.normcase(os.path.join(root, KEEP))
-    found = []
+    folders = []
     for dirpath, dirs, _files in os.walk(root):
         for d in list(dirs):
             if d == 'Superseded':
-                full = os.path.join(dirpath, d)
-                dirs.remove(d)          # don't walk inside it
-                if os.path.normcase(full) != keep:
-                    found.append(full)
+                folders.append(os.path.join(dirpath, d))
+                dirs.remove(d)           # don't walk inside it
 
-    if args.guides:
-        clean_guides(os.path.join(root, KEEP), root, args.apply)
+    total_n, total_size = 0, 0
+    for folder in sorted(folders):
+        keep, delete = plan(folder)
+        rel = os.path.relpath(folder, root)
+        if not delete:
+            print(f'{rel}: nothing to delete ({len(keep)} file(s) kept).\n')
+            continue
+        size = sum(os.path.getsize(p) for p in delete if os.path.exists(p))
+        total_n += len(delete); total_size += size
+        print(('Deleting' if args.apply else 'DRY RUN — would delete')
+              + f' {len(delete)} older copies in {rel} ({human(size)}):')
+        for p in delete:
+            print(f'  - {os.path.relpath(p, folder)}')
+            if args.apply:
+                try:
+                    remove(p)
+                except OSError as e:
+                    print(f'    !! could not delete: {e}')
+        print(f'\nKept the latest copy of each file, and the tracker history ({len(keep)}):')
+        for p in keep:
+            print(f'  + {os.path.relpath(p, folder)}')
+        print()
+        if args.apply:                   # drop subfolders left empty
+            for dirpath, _d, _f in sorted(os.walk(folder), key=lambda t: -len(t[0])):
+                if dirpath != folder and not [x for x in os.listdir(dirpath) if not x.startswith('._') and x != '.DS_Store']:
+                    import shutil
+                    shutil.rmtree(dirpath, ignore_errors=True)
 
-    if not found:
-        print(f'No Superseded folders to delete in {root} (kept {KEEP}).')
-        return
-
-    grand, files = 0, 0
-    print(('Deleting' if args.apply else 'DRY RUN — would delete') + f' {len(found)} Superseded folder(s) in {root}:\n')
-    for path in sorted(found):
-        size, n = folder_size(path)
-        grand += size; files += n
-        print(f'  {os.path.relpath(path, root)}   ({n} files, {human(size)})')
-        if args.apply:
-            try:
-                shutil.rmtree(path)
-            except OSError as e:
-                print(f'    !! could not delete: {e}')
-    print(f'\nTotal: {files} files, {human(grand)}. Kept: {KEEP}')
-    if not args.apply:
-        print('Nothing was deleted. Run again with --apply to delete.')
-
-
-def clean_guides(keep_dir, root, apply):
-    drafts = guide_drafts(keep_dir)
-    if not drafts:
-        print(f'No old guide drafts in {KEEP}.\n')
-        return
-    size = 0
-    for f in drafts:
-        try:
-            size += os.path.getsize(f)
-        except OSError:
-            pass
-    shown = [f for f in drafts if not os.path.basename(f).startswith('._')]
-    print(('Deleting' if apply else 'DRY RUN — would delete')
-          + f' {len(shown)} old guide draft(s) in {KEEP} ({human(size)}):\n')
-    for f in shown:
-        print(f'  {os.path.relpath(f, root)}')
-    if apply:
-        for f in drafts:
-            try:
-                os.remove(f)
-            except OSError as e:
-                print(f'    !! could not delete {os.path.basename(f)}: {e}')
-        sub = os.path.join(keep_dir, 'Documents')
-        if os.path.isdir(sub) and not [x for x in os.listdir(sub) if not x.startswith('._')]:
-            shutil.rmtree(sub, ignore_errors=True)
-    print(f'\nOther files in {KEEP} are kept (backups, old scripts and skills).\n')
-    if not apply:
-        print('Nothing was deleted. Run again with --apply to delete.\n')
+    if not folders:
+        print(f'No Superseded folders in {root}.')
+    elif total_n:
+        print(f'Total: {total_n} older copies, {human(total_size)}.')
+        if not args.apply:
+            print('Nothing was deleted. Run again with --apply to delete.')
 
 
 if __name__ == '__main__':

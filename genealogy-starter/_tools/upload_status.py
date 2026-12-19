@@ -36,13 +36,24 @@ from pathlib import Path
 
 def save_safely(wb, path):
     """Save to a hidden file beside the tracker first, then put it in place, so a save that fails
-    halfway (a crash, a full disk) leaves the old tracker as it was instead of an empty file."""
-    import os
+    halfway (a crash, a full disk) leaves the old tracker as it was instead of an empty file.
+    Before the new file goes in, the old tracker is copied to _tools/Superseded as
+    "_AAResearch_Tracker (YYYY-MM-DD_HHMMSS auto backup).xlsx", so there is always a copy to
+    go back to (cleanup_superseded.py keeps only the latest one)."""
+    import os, shutil, datetime
     from pathlib import Path as _P
     path = _P(path)
     tmp = path.with_name(".saving_" + path.name)
     try:
         wb.save(tmp)
+        sup = path.parent / "_tools" / "Superseded"
+        if path.exists() and sup.is_dir():
+            stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+            for letter in [""] + list("bcdefghij"):
+                dest = sup / f"{path.stem} ({stamp}{letter} auto backup){path.suffix}"
+                if not dest.exists():
+                    shutil.copy2(path, dest)
+                    break
         os.replace(tmp, path)
     finally:
         if tmp.exists():

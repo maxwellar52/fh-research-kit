@@ -1202,6 +1202,108 @@ class ArchivePage(ttk.Frame):
             self.app.nb.select(0)             # show them in the Builder
 
 
+class CleanupWindow(tk.Toplevel):
+    """The progress window for Cleanup Dry Run and Cleanup Final (the Tools menu): runs
+    cleanup_superseded.py in the background and shows everything it prints."""
+
+    def __init__(self, app, tools, apply):
+        super().__init__(app)
+        self.app, self.q = app, queue.Queue()
+        title = "Cleanup Final" if apply else "Cleanup Dry Run"
+        self.title(f"{APP} — {title}")
+        self.geometry("820x560")
+        self.minsize(500, 300)
+        self.transient(app)
+        top = ttk.Frame(self, padding=(12, 10, 12, 4))
+        top.pack(fill="x")
+        ttk.Label(top, text=title, foreground=GREEN, font=("TkDefaultFont", 16, "bold")).pack(side="left")
+        ttk.Label(self, padding=(12, 0), wraplength=780, justify="left",
+                  text=("Deletes the older copies in the Superseded folders. " if apply else
+                        "Lists what Cleanup Final would delete. Nothing is deleted. ")
+                  + "The latest copy of each file is kept, and the tracker keeps every backup from today "
+                    "and yesterday plus one a day for 14 days.").pack(fill="x")
+        self.status = tk.StringVar(value="Running…")
+        self.bar = ttk.Progressbar(self, mode="indeterminate")
+        self.bar.pack(fill="x", padx=12, pady=(8, 2))
+        self.bar.start(12)
+        ttk.Label(self, textvariable=self.status, padding=(12, 0)).pack(fill="x")
+        bottom = ttk.Frame(self, padding=(12, 6, 12, 12))
+        bottom.pack(fill="x", side="bottom")
+        self.b_close = BlueButton(bottom, text="Close", command=self.close)
+        self.b_close.pack(side="right")
+        self.b_close.state(["disabled"])
+        tf = ttk.Frame(self, padding=(12, 6, 12, 0))
+        tf.pack(fill="both", expand=True)
+        self.txt = tk.Text(tf, wrap="none", state="disabled", font="TkFixedFont")
+        ysb = ttk.Scrollbar(tf, command=self.txt.yview)
+        xsb = ttk.Scrollbar(tf, orient="horizontal", command=self.txt.xview)
+        self.txt.config(yscrollcommand=ysb.set, xscrollcommand=xsb.set)
+        ysb.pack(side="right", fill="y")
+        xsb.pack(side="bottom", fill="x")
+        self.txt.pack(side="left", fill="both", expand=True)
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.running = True
+        app.busy = True                  # no other job while the cleanup runs (they share the output)
+        app.set_buttons()
+        app.status_var.set(title + "…")
+        args = ["--root", app.gen] + (["--apply"] if apply else [])
+        self.title_text = title
+
+        def work():
+            out = Writer(self.q)
+            try:
+                ok = run_script(tools, "cleanup_superseded.py", *args, out=out)
+            except Exception:
+                self.q.put(("log", traceback.format_exc()))
+                ok = False
+            self.q.put(("done", ok))
+
+        threading.Thread(target=work, daemon=True).start()
+        self.after(100, self._pump)
+
+    def say(self, text):
+        self.txt.config(state="normal")
+        self.txt.insert("end", text)
+        self.txt.see("end")
+        self.txt.config(state="disabled")
+
+    def _pump(self):
+        try:
+            while True:
+                kind, val = self.q.get_nowait()
+                if kind == "log":
+                    self.say(val)
+                else:
+                    self.finish(val)
+                    return
+        except queue.Empty:
+            pass
+        self.after(100, self._pump)
+
+    def finish(self, ok):
+        self.running = False
+        self.bar.stop()
+        self.bar.config(mode="determinate", value=100 if ok else 0)
+        text = self.txt.get("1.0", "end")
+        m = re.search(r"Total: (\d+) older copies, (.+?)\.\s*$", text, re.M)
+        if not ok:
+            msg = "Something went wrong — see the messages below."
+        elif self.title_text == "Cleanup Final":
+            msg = f"Finished: deleted {m.group(1)} older copies ({m.group(2)})." if m else "Finished: nothing to delete."
+        else:
+            msg = (f"Finished: Cleanup Final would delete {m.group(1)} older copies ({m.group(2)}). "
+                   "Nothing was deleted." if m else "Finished: nothing to delete.")
+        self.status.set(msg)
+        self.app.status_var.set(f"{self.title_text}: {msg}")
+        self.app.busy = False
+        self.app.set_buttons()
+        self.b_close.state(["!disabled"])
+
+    def close(self):
+        if not self.running:
+            self.destroy()
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -1281,6 +1383,9 @@ class App(tk.Tk):
             b.pack(side="left", padx=(0, 6))
             self.tab_buttons[str(page)] = b
         self.tab_buttons[str(builder)].set_on(True)
+        # Tools is not a page: it opens a menu (the Superseded cleanup, on the main computer only)
+        self.b_tools = TabButton(self.tab_bar, "Tools", command=self.show_tools_menu)
+        self.b_tools.pack(side="left", padx=(0, 6))
         self.nb.bind("<<NotebookTabChanged>>", lambda e: self.tab_changed())
         self._build_uploads(self.up_tab)
         self._build_stats(self.stats_tab)
@@ -2500,6 +2605,70 @@ class App(tk.Tk):
         self.select_upload(pid)
         self.status_var.set(f"Restored {folder.name} to Family Research Logs.")
         return True
+
+    # ----- the Tools menu -----
+
+    def main_copy_problem(self):
+        """Why the Tools can't run here (None if they can): only on the main computer, not on the USB drive."""
+        if not self.gen:
+            return "No Genealogy folder is chosen."
+        return archive_problem(self.gen)
+
+    def show_tools_menu(self):
+        why = self.main_copy_problem()
+        m = tk.Menu(self, tearoff=0)
+        state = "disabled" if why or self.busy else "normal"
+        m.add_command(label="Cleanup Dry Run", state=state, command=lambda: self.run_cleanup(False))
+        m.add_command(label="Cleanup Final", state=state, command=lambda: self.run_cleanup(True))
+        if why or self.busy:
+            m.add_separator()
+            m.add_command(label=("Main computer only: " + why) if why else "Wait for the job that is running.",
+                          state="disabled")
+        b = self.b_tools
+        try:
+            m.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height() + 2)
+        finally:
+            m.grab_release()
+
+    def cleanup_count(self, tools):
+        """Run the cleanup as a dry run, quietly: (older copies it would delete, their size), or None."""
+        import io
+        buf = io.StringIO()
+        if not run_script(tools, "cleanup_superseded.py", "--root", self.gen, out=buf):
+            return None
+        m = re.search(r"Total: (\d+) older copies, (.+?)\.\s*$", buf.getvalue(), re.M)
+        return (int(m.group(1)), m.group(2)) if m else (0, "")
+
+    def run_cleanup(self, apply):
+        why = self.main_copy_problem()
+        if why:
+            messagebox.showwarning(APP, "The cleanup runs only on the main computer, not on the USB drive."
+                                        f"\n\n{why}")
+            return
+        if self.busy:
+            return
+        tools = tools_dir(self.gen)
+        if not (tools / "cleanup_superseded.py").is_file():
+            messagebox.showerror(APP, f"cleanup_superseded.py is missing from {tools}.")
+            return
+        if apply:
+            count = self.cleanup_count(tools)
+            if count is None:
+                messagebox.showerror(APP, "The cleanup could not check the Superseded folders. "
+                                          "Run Cleanup Dry Run to see why.")
+                return
+            n, size = count
+            if not n:
+                messagebox.showinfo(APP, "Nothing to delete: the Superseded folders already hold only the "
+                                         "latest copy of each file and the tracker history.")
+                return
+            if not messagebox.askyesno(APP, f"Delete {n} older copies ({size}) from the Superseded folders?\n\n"
+                                            "They are deleted outright, not moved to the Trash, so this can't be "
+                                            "undone. The latest copy of each file is kept, and the tracker keeps "
+                                            "every backup from today and yesterday plus one a day for 14 days.\n\n"
+                                            "Run Cleanup Dry Run first to see the list.", icon="warning"):
+                return
+        CleanupWindow(self, tools, apply)
 
     # ----- running jobs -----
 
