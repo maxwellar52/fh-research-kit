@@ -3,6 +3,13 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.9 (2026-12-18)
+
+- **Tools menu in FH Research Builder.** A new Tools button, right of Statistics, has Cleanup Dry Run (lists what would be deleted, deletes nothing) and Cleanup Final (deletes after a warning). Both show a progress window with the full list. They run only on the main computer, never on a copy on a USB drive.
+- **Superseded cleanup keeps one backup per file.** `cleanup_superseded.py` now keeps the latest copy of each file in every Superseded folder and deletes older copies, so there is always a previous version to go back to. A copy whose name says it is broken ("emptied by failed save") is never the one kept. The `--guides` option is no longer needed.
+- **Tracker history.** `tracker.py` and `upload_status.py` copy the tracker to `_tools/Superseded` before every save. The cleanup keeps every tracker backup from today and yesterday, plus the last good one of each day for 14 days.
+- **build_app.py** packs the cleanup script into the app.
+
 ## v1.8 (2026-12-18)
 
 - **Guides brought up to date.** The install guide (Revision 33) and the Quick Start Guide now cover all nine skills, including `upload-final-note`; the app's four tabs (Builder, Upload Status, Show Archive and Statistics); Archive and Restore; the Show rebuild tools tick box; the Upload Log, Upload Story and Upload Final Note buttons; and the Research in Claude countries screen, with Australia. They also describe the current order: a log build stops there, and you upload the log and ask for the story when you're ready.
