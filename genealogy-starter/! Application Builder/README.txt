@@ -31,12 +31,15 @@ Builder: pick a person in the list on the left.
     app opens System Settings > Privacy & Security > Accessibility: turn on FH Research
     Builder, then quit and reopen the app. If it can't send, it copies the request for you
     to paste.
-  - Ask Claude to: Rerun Research, Write Story, Evaluate Family, Upload Log and Upload Story
-    send a request about the chosen person to Claude, which does the work. Upload Final Note
+  - Ask Claude to: Rerun Research, Write Story, Evaluate Family, Same-Name Study, Upload Log
+    and Upload Story send a request about the chosen person to Claude, which does the work.
+    Evaluate Family shows only when the person's research lists children, and Same-Name
+    Study only when the research found same-name signs (or when the person already has
+    that report); if neither shows, the person needs neither. Upload Final Note
     appears at the end of this row once the person's log and story are both uploaded and
     the Final Note isn't added yet.
-  - Show rebuild tools: tick it to show Rebuild Research, Rebuild Story, Rebuild Evaluation
-    and Update Tracker. They only remake files from the data Claude saved.
+  - Show rebuild tools: tick it to show Rebuild Research, Rebuild Story, Rebuild Evaluation,
+    Rebuild Study and Update Tracker. They only remake files from the data Claude saved.
   - Archive (top right): appears when a person's log and story are both uploaded and their
     Final Note is added, or for anyone in "XXNot in my line". It moves their folder to
     "Genealogy Archive/Family Research Logs" beside the Genealogy folder, so it isn't copied
