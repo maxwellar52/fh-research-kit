@@ -3,6 +3,11 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.10 (2026-12-18)
+
+- **Guides cover the Tools button.** The install guide (Revision 34) describes the Tools button in FH Research Builder: Cleanup Dry Run, Cleanup Final, the progress window, and that both run only on the main computer. Its section on `cleanup_superseded.py` now explains that the latest copy of each file is kept, along with two weeks of tracker backups, and the `--guides` option is gone. The scripts table matches.
+- **Quick Start Guide** and the app's **README.txt** mention the Tools button.
+
 ## v1.9 (2026-12-18)
 
 - **Tools menu in FH Research Builder.** A new Tools button, right of Statistics, has Cleanup Dry Run (lists what would be deleted, deletes nothing) and Cleanup Final (deletes after a warning). Both show a progress window with the full list. They run only on the main computer, never on a copy on a USB drive.
