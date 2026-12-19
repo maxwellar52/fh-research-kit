@@ -22,7 +22,7 @@ keeps track of what you have uploaded to FamilySearch, and builds research logs,
 family evaluations and tracker rows from the data files Claude saves. The research itself is
 done by Claude.
 
-The window has four tabs at the top.
+The window has four tabs at the top, and a Tools button after them.
 
 Builder: pick a person in the list on the left.
   - Research in Claude: type a name and PID under the list and click it. Tick the countries
@@ -55,6 +55,13 @@ to Family Research Logs).
 
 Statistics: counts of uploads, finished work (in the Builder and in the archive) and row
 colours.
+
+Tools (right of Statistics): a menu with Cleanup Dry Run and Cleanup Final, which clean out
+the older backup copies in the Superseded folders. Each keeps the latest copy of every file,
+and the tracker keeps every backup from today and yesterday plus one a day for 14 days.
+Cleanup Dry Run lists what would be deleted and deletes nothing. Cleanup Final asks first,
+then deletes them for good. Both show a progress window, and they work only on the computer
+with the main Genealogy folder, not on the USB drive.
 
 On a Mac the build signs the app with a certificate it makes once in your login keychain
 (FH Research Builder Signing), so the permission stays after a rebuild. The first build asks
