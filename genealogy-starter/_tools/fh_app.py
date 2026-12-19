@@ -582,6 +582,25 @@ def job_evaluate(gen, folder, eval_path, stem, out):
     out.write(f"\n✓ Family Evaluation built: {stem}\n")
 
 
+def job_study(gen, folder, study_path, stem, out):
+    """Build a Same-Name Study (evaluate.py builds it when the data file holds a "matrix")."""
+    tools = tools_dir(gen)
+    with build_space(folder) as space:
+        out.write(f"Building {stem}.docx…\n")
+        if not run_script(tools, "evaluate.py", study_path, space / stem, "--pdf", out=out):
+            raise Stop("The study was not built (see the messages above). The current study is unchanged.")
+        put_in_place(folder, space, "Same-Name Study_", (".docx", ".pdf", ".md"), out.write)
+    out.write(f"\n✓ Same-Name Study built: {stem}\n")
+
+
+def study_name(folder, S):
+    """The file name of a Same-Name Study: the current one's, else from the data file's "file"."""
+    old = old_files(folder, "Same-Name Study_", (".docx",))
+    if old:
+        return old[0].stem
+    return S.get("file") or "Same-Name Study_"
+
+
 def job_tracker(gen, folder, data_path, out):
     D = json.loads(Path(data_path).read_text(encoding="utf-8"))
     if update_tracker(gen, tools_dir(gen), D, out):
@@ -1318,7 +1337,7 @@ class App(tk.Tk):
         self.archive_page = None
         self._dup_warned = set()
         self.folder = None
-        self.data_files, self.eval_files = [], []
+        self.data_files, self.eval_files, self.study_files = [], [], []
         self.waiting_pid = None        # PID sent with Research in Claude: chosen once Claude makes its folder
         self._set_icon()
         self._build()
@@ -1481,13 +1500,13 @@ class App(tk.Tk):
         self.b_log = BlueButton(rrow, text="Rebuild Research", command=self.do_log)
         self.b_story = BlueButton(rrow, text="Rebuild Story", command=self.do_story)
         self.b_eval = BlueButton(rrow, text="Rebuild Evaluation", command=self.do_eval)
+        self.b_study_rb = BlueButton(rrow, text="Rebuild Study", command=self.do_study)
         self.b_track = BlueButton(rrow, text="Update Tracker", command=self.do_tracker)
-        for b in (self.b_log, self.b_story, self.b_eval, self.b_track):
+        for b in (self.b_log, self.b_story, self.b_eval, self.b_study_rb, self.b_track):
             b.pack(side="left", padx=(0, 6))
         ttk.Label(rb, text="The Rebuild buttons remake the files from the data Claude saved; they do no new research. "
                            "Use them after a failed build or a layout change, not for a log or story already in "
                            "FamilySearch.", foreground="gray", wraplength=760).pack(anchor="w")
-        self.buttons = [self.b_log, self.b_story, self.b_eval, self.b_track, self.b_open, self.b_fs]
 
         # these send a request to Claude, which does the research or writing
         ask = self.ask_row = ttk.Frame(right)
@@ -1496,9 +1515,10 @@ class App(tk.Tk):
         self.b_rerun = BlueButton(ask, text="Rerun Research", command=lambda: self.ask_claude("rerun"))
         self.b_write = BlueButton(ask, text="Write Story", command=lambda: self.ask_claude("story"))
         self.b_family = BlueButton(ask, text="Evaluate Family", command=lambda: self.ask_claude("evaluate"))
+        self.b_study = BlueButton(ask, text="Same-Name Study", command=lambda: self.ask_claude("study"))
         self.b_upload = BlueButton(ask, text="Upload Log", command=lambda: self.ask_claude("upload"))
         self.b_upstory = BlueButton(ask, text="Upload Story", command=lambda: self.ask_claude("upload_story"))
-        for b in (self.b_rerun, self.b_write, self.b_family, self.b_upload, self.b_upstory):
+        for b in (self.b_rerun, self.b_write, self.b_family, self.b_study, self.b_upload, self.b_upstory):
             b.pack(side="left", padx=(0, 6))
         # at the end of the row, only when the person's tracker row is green (log and story both uploaded)
         # and the Final Note is not yet added: ask Claude to add the Final Note in FamilySearch
@@ -2259,7 +2279,7 @@ class App(tk.Tk):
 
     def ask_claude(self, what):
         """Send a request about the person chosen in the list: rerun, write the story, evaluate the family,
-        or upload the log or story to FamilySearch Memories."""
+        make a same-name study, or upload the log or story to FamilySearch Memories."""
         if not self.folder:
             return
         if what == "evaluate" and not messagebox.askyesno(
@@ -2267,10 +2287,17 @@ class App(tk.Tk):
                      "father is listed with her children. A child is evaluated only as the head of their "
                      f"own family.\n\nClaude will check this first. Continue with {self.folder.name}?"):
             return
+        if what == "study" and not messagebox.askyesno(
+                APP, "A Same-Name Study is for a person whose FamilySearch record mixes in other people of "
+                     "the same name: overlapping marriages, two different fathers named, or two households "
+                     "in the same census. Claude compares them side by side and says which records and "
+                     f"profiles belong to whom.\n\nContinue with {self.folder.name}?"):
+            return
         who = self.folder.name                 # "<Full Name> <PID>"
         request = {"rerun": f"rerun {who}",
                    "story": f"write the story for {who}",
                    "evaluate": f"evaluate this family: {who} as head of the family, with their spouse and children",
+                   "study": f"make a same-name study for {who}",
                    "upload": f"upload the log for {who} to FamilySearch Memories",
                    "upload_story": f"upload the story for {who} to FamilySearch Memories"}[what]
         self.send_request(request)
@@ -2381,6 +2408,7 @@ class App(tk.Tk):
         self.data_files = [p for p in found if not pid or data_pid(p) == pid]
         self.skipped = [p for p in found if p not in self.data_files]
         self.eval_files = sorted(visible(jd.glob("evaldata_*.json")), key=lambda p: p.stat().st_mtime, reverse=True)
+        self.study_files = sorted(visible(jd.glob("studydata_*.json")), key=lambda p: p.stat().st_mtime, reverse=True)
         self.data_cb["values"] = [p.name for p in self.data_files] or ["(no data_ file)"]
         self.data_cb.current(0)
         if len(self.data_files) > 1:
@@ -2409,6 +2437,8 @@ class App(tk.Tk):
                 bits.append(f"Could not read {dp.name}: {e}")
         if self.eval_files:
             bits.append(f"family evaluation data: {self.eval_files[0].name}")
+        if self.study_files:
+            bits.append(f"same-name study data: {self.study_files[0].name}")
         for p in getattr(self, "skipped", []):
             bits.append(f"ignored {p.name}: it is for another person (PID {data_pid(p) or 'unknown'})")
         self.info_var.set("   ·   ".join(bits))
@@ -2450,6 +2480,7 @@ class App(tk.Tk):
             except Exception:
                 pass
         states = {self.b_log: dp, self.b_story: has_story, self.b_eval: self.folder and self.eval_files,
+                  self.b_study_rb: self.folder and self.study_files, self.b_study: dp,
                   self.b_track: dp, self.b_open: self.folder, self.b_fs: self.folder and folder_pid(self.folder),
                   self.b_rerun: dp, self.b_write: dp, self.b_family: self.folder and folder_pid(self.folder),
                   self.b_upload: self.folder and folder_pid(self.folder) and old_files(self.folder, "Log_", (".pdf",)),
@@ -2473,7 +2504,7 @@ class App(tk.Tk):
 
     def clear_person(self):
         """No one chosen in the Builder (the chosen person was moved to the archive)."""
-        self.folder, self.data_files, self.eval_files, self.skipped = None, [], [], []
+        self.folder, self.data_files, self.eval_files, self.study_files, self.skipped = None, [], [], [], []
         self.people_lb.selection_clear(0, "end")
         self.name_var.set("")
         self.info_var.set("")
@@ -2756,6 +2787,23 @@ class App(tk.Tk):
         if not self.confirm_replace("Family Evaluation_", "family evaluation", (".docx", ".pdf", ".md")):
             return
         self.start("Rebuild Evaluation", job_evaluate, ep, stem.strip())
+
+    def do_study(self):
+        if not self.study_files:
+            return
+        sp = self.study_files[0]
+        try:
+            S = json.loads(sp.read_text(encoding="utf-8"))
+        except Exception as e:
+            messagebox.showerror(APP, f"Could not read {sp.name}:\n{e}")
+            return
+        stem = simpledialog.askstring(APP, "File name for the Same-Name Study (no extension):",
+                                      initialvalue=study_name(self.folder, S), parent=self)
+        if not stem or not stem.strip():
+            return
+        if not self.confirm_replace("Same-Name Study_", "same-name study", (".docx", ".pdf", ".md")):
+            return
+        self.start("Rebuild Study", job_study, sp, stem.strip())
 
     def do_tracker(self):
         if self.tracker_open():

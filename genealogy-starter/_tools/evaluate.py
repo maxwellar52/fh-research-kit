@@ -14,6 +14,16 @@ The JSON holds:
   tree_actions: [[title, [step, ...]], ...]
   unresolved: [str, ...]
 Text may use **bold**. Every http(s) URL becomes a clickable link in Word and PDF.
+
+Same-Name Study: when the JSON holds "matrix", a Same-Name Study is built instead (landscape),
+from studydata_<Full Name>.json. It tells apart people of the same name who are mixed in the tree:
+  header_line, summary, footer                       strings
+  people:      [[key, label], ...]                   one column per person, e.g. ["A", "MY JOHN – son of William"]
+  matrix:      [[row label, cell for A, cell for B, ...], ...]   (Parents, Baptism, 1841 … Death, Profiles)
+  tell_apart:  [paragraph, ...]                      the clues that decide which person a record belongs to
+  assignments: [[Record (with URL), Belongs to, Deciding clue, Now on (PID), Action], ...]
+  profiles:    [[PID, Name in tree, Is person, Action], ...]
+  checks, searches, tree_intro, tree_actions, unresolved   as for an evaluation (checks optional)
 """
 import sys, json, re, copy, subprocess
 from pathlib import Path
@@ -33,6 +43,7 @@ data_path, out_base = sys.argv[1], sys.argv[2]
 want_pdf = '--pdf' in sys.argv
 want_md = '--md' in sys.argv     # a Markdown copy only when asked for
 D = json.load(open(data_path, encoding='utf-8'))
+STUDY = 'matrix' in D            # a Same-Name Study, not a Family Evaluation
 doc = Document(str(TEMPLATE))
 body = doc.element.body
 sectPr = body.find(qn('w:sectPr'))
@@ -40,6 +51,14 @@ for el in list(body):
     if el is not sectPr:
         body.remove(el)
 part = doc.part
+PAGE_W = 7.3                     # usable width in inches (portrait, 0.6 in margins)
+if STUDY:                        # the matrix needs a landscape page
+    from docx.enum.section import WD_ORIENT
+    for sec in doc.sections:
+        w, h = sec.page_width, sec.page_height
+        sec.orientation = WD_ORIENT.LANDSCAPE
+        sec.page_width, sec.page_height = h, w
+    PAGE_W = 9.8
 
 
 def _run(text, bold=False, size=None, link=False):
@@ -101,7 +120,9 @@ def table(head, rows, widths=None):
         for i in range(len(head)):
             write(cells[i].paragraphs[0]._p, str(r[i]) if i < len(r) else '', size=CELL_SZ)
     if not widths:  # share the page width, giving the last column the rest
-        n = len(head); widths = [1.3] * (n - 1) + [7.3 - 1.3 * (n - 1)]
+        n = len(head); widths = [1.3] * (n - 1) + [PAGE_W - 1.3 * (n - 1)]
+    elif STUDY:     # widths are given for portrait; stretch them to the landscape page
+        k = PAGE_W / sum(widths); widths = [w * k for w in widths]
     for row in t.rows:
         for i, c in enumerate(row.cells):
             c.width = Inches(widths[i])
@@ -109,25 +130,48 @@ def table(head, rows, widths=None):
     return t
 
 
-# Header block (same look as the research log)
-para('Family Evaluation', 'Title')
-para('Parents and Children Check — FamilySearch Family Tree')
-para(D['header_line'], bold=True)
-para(D['summary'])
-para('Proven = direct record evidence; Probable = strong indirect evidence; Possible = some evidence, not yet tested.')
+RATINGS = 'Proven = direct record evidence; Probable = strong indirect evidence; Possible = some evidence, not yet tested.'
+if STUDY:
+    # Same-Name Study: one column per person, then which record and profile belongs to whom
+    keys = [k for k, _ in D['people']]
+    para('Same-Name Study', 'Title')
+    para('Telling apart people of the same name — FamilySearch Family Tree')
+    para(D['header_line'], bold=True)
+    para(D['summary'])
+    para(RATINGS)
+    para('The People Side by Side', 'Heading 1')
+    para('   •   '.join(f'**{k}** = {lab}' for k, lab in D['people']))
+    n = len(keys)
+    table([''] + [f'{k}. {lab}' for k, lab in D['people']], D['matrix'], [1.2] + [(PAGE_W - 1.2) / n] * n)
+    para('How to Tell Them Apart', 'Heading 1')
+    for tx in D.get('tell_apart', []):
+        para('• ' + tx)
+    para('Record Assignments', 'Heading 1')
+    table(['Record', 'Belongs to', 'Deciding clue', 'Now on', 'Action'], D['assignments'],
+          [2.9, 0.75, 2.6, 0.95, 2.6])
+    para('Tree Profiles', 'Heading 1')
+    table(['PID', 'Name in tree', 'Is person', 'Action'], D['profiles'], [1.0, 2.4, 1.3, 5.1])
+else:
+    # Header block (same look as the research log)
+    para('Family Evaluation', 'Title')
+    para('Parents and Children Check — FamilySearch Family Tree')
+    para(D['header_line'], bold=True)
+    para(D['summary'])
+    para(RATINGS)
 
-para('The Couple', 'Heading 1')
-table(['Person', 'PID', 'Verdict', 'Evidence / problems'], D['couple'], [1.3, 0.9, 1.1, 4.0])
+    para('The Couple', 'Heading 1')
+    table(['Person', 'PID', 'Verdict', 'Evidence / problems'], D['couple'], [1.3, 0.9, 1.1, 4.0])
 
-para('Children', 'Heading 1')
-table(['#', 'Child', 'PID', 'Verdict', 'Evidence / problems'], D['children'], [0.35, 1.3, 0.9, 1.05, 3.7])
+    para('Children', 'Heading 1')
+    table(['#', 'Child', 'PID', 'Verdict', 'Evidence / problems'], D['children'], [0.35, 1.3, 0.9, 1.05, 3.7])
 
-para('Mixed-in Families and Wrong Attachments', 'Heading 1')
-for tx in D['mixed']:
-    para(tx)
+    para('Mixed-in Families and Wrong Attachments', 'Heading 1')
+    for tx in D['mixed']:
+        para(tx)
 
-para('Extra Checks', 'Heading 1')
-for ch in D['checks']:
+if D.get('checks'):
+    para('Extra Checks', 'Heading 1')
+for ch in D.get('checks', []):
     para(ch['heading'], 'Heading 2')
     for tx in ch.get('paras', []):
         para(tx)
@@ -174,26 +218,36 @@ print('saved', out_docx)
 # Markdown copy (written only with --md)
 cell = lambda s: str(s).replace('|', '\\|').replace('\n', ' ')
 link = lambda s: re.sub(r'(?<!<)(https?://[^\s<>|]+[^\s<>|.,;:)\]])', r'<\1>', s)
-L = ['# Family Evaluation', '', '*Parents and Children Check — FamilySearch Family Tree*', '',
-     f"**{D['header_line']}**", '', link(D['summary']), '']
 def mdt(head, rows):
     L.append('| ' + ' | '.join(head) + ' |'); L.append('|' + '---|' * len(head))
     for r in rows:
         L.append('| ' + ' | '.join(link(cell(c)) for c in r) + ' |')
     L.append('')
-L += ['## 1. The Couple', '']; mdt(['Person', 'PID', 'Verdict', 'Evidence / problems'], D['couple'])
-L += ['## 2. Children', '']; mdt(['#', 'Child', 'PID', 'Verdict', 'Evidence / problems'], D['children'])
-L += ['## 3. Mixed-in Families and Wrong Attachments', ''] + [link(t) + '\n' for t in D['mixed']]
-L += ['## 4. Extra Checks', '']
-for ch in D['checks']:
+if STUDY:
+    L = ['# Same-Name Study', '', '*Telling apart people of the same name — FamilySearch Family Tree*', '',
+         f"**{D['header_line']}**", '', link(D['summary']), '']
+    L += ['## 1. The People Side by Side', '']
+    mdt([''] + [f'{k}. {lab}' for k, lab in D['people']], D['matrix'])
+    L += ['## 2. How to Tell Them Apart', ''] + [f'- {link(t)}' for t in D.get('tell_apart', [])] + ['']
+    L += ['## 3. Record Assignments', '']
+    mdt(['Record', 'Belongs to', 'Deciding clue', 'Now on', 'Action'], D['assignments'])
+    L += ['## 4. Tree Profiles', '']; mdt(['PID', 'Name in tree', 'Is person', 'Action'], D['profiles'])
+else:
+    L = ['# Family Evaluation', '', '*Parents and Children Check — FamilySearch Family Tree*', '',
+         f"**{D['header_line']}**", '', link(D['summary']), '']
+    L += ['## 1. The Couple', '']; mdt(['Person', 'PID', 'Verdict', 'Evidence / problems'], D['couple'])
+    L += ['## 2. Children', '']; mdt(['#', 'Child', 'PID', 'Verdict', 'Evidence / problems'], D['children'])
+    L += ['## 3. Mixed-in Families and Wrong Attachments', ''] + [link(t) + '\n' for t in D['mixed']]
+L += ['## Extra Checks', '']
+for ch in D.get('checks', []):
     L += [f"### {ch['heading']}", ''] + [link(t) + '\n' for t in ch.get('paras', [])]
     if ch.get('table'):
         mdt(ch['table']['head'], ch['table']['rows'])
-L += ['## 5. Searches Performed', '']; mdt(['Site / collection', 'Search terms', 'Result'], D['searches'])
-L += ['## 6. Tree Actions Suggested', '', link(D['tree_intro']), '']
+L += ['## Searches Performed', '']; mdt(['Site / collection', 'Search terms', 'Result'], D['searches'])
+L += ['## Tree Actions Suggested', '', link(D['tree_intro']), '']
 for i, (t, steps) in enumerate(D['tree_actions'], 1):
     L += [f'### {i}. {t}', ''] + [f'- {link(s)}' for s in steps] + ['']
-L += ['## 7. Unresolved Questions', ''] + [f'- {link(t)}' for t in D['unresolved']]
+L += ['## Unresolved Questions', ''] + [f'- {link(t)}' for t in D['unresolved']]
 if want_md:
     out_md = Path(out_base + '.md')
     out_md.write_text('\n'.join(L) + '\n', encoding='utf-8')
