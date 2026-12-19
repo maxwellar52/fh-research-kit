@@ -23,6 +23,7 @@ For every skill, script and setting, see the full guide: [How to Install and Run
 | `fh-build-log` | Builds the research log (.docx and .pdf) and updates the tracker spreadsheet. |
 | `fh-write-story` | Writes the ancestor's life story and the People list. |
 | `fh-family-evaluation` | Checks a couple and all their children in FamilySearch for wrong children, duplicates, grandchildren listed as children, mixed families and wrong sources, using the attached sources, the census child count and the GRO index. Builds a Family Evaluation (.docx and .pdf). |
+| `fh-same-name-study` | Tells apart people of the same name who are mixed together in FamilySearch (overlapping marriages, two fathers named, two households in one census). Compares them side by side, assigns every record and tree profile to the right person, and builds a Same-Name Study (.docx and .pdf). |
 | `rerun-ancestor-log` | Re-checks FamilySearch after you've fixed the tree, then updates the log and story. |
 | `upload-story-memory` | Uploads a new story PDF to FamilySearch Memories and tags the people in it. |
 | `replace-story-memory` | Replaces a story that's already a Memory, keeping its tags. |
@@ -86,6 +87,7 @@ Updates never touch your own `Genealogy` folder, because you copy `genealogy-sta
    /plugin install fh-build-log@fh-research-kit
    /plugin install fh-write-story@fh-research-kit
    /plugin install fh-family-evaluation@fh-research-kit
+   /plugin install fh-same-name-study@fh-research-kit
    /plugin install rerun-ancestor-log@fh-research-kit
    /plugin install upload-story-memory@fh-research-kit
    /plugin install replace-story-memory@fh-research-kit
