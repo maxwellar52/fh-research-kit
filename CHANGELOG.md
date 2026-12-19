@@ -3,6 +3,15 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.11 (2026-12-19)
+
+- **Same-Name Study.** A new skill, `fh-same-name-study`, tells apart people of the same name who are mixed together in FamilySearch: two marriages that overlap, two different fathers named, or two households in one census. It compares them side by side, assigns every record and tree profile to the right person, and builds a landscape Same-Name Study with `evaluate.py`. FH Research Builder has a Same-Name Study button and a Rebuild Study button.
+- **Same-Name Check in every research run.** `fh-research-sources` and `rerun-ancestor-log` now check every person for signs of a namesake. The log shows the result just after its summary, either a shaded warning recommending a study or one plain line when no signs were found. When there are signs, the log's Sources table is grouped by person.
+- **Grouped by person.** When namesakes are involved, the Family Evaluation's GRO table and the study's records and profiles are grouped by person (A = your person, then B, C …), so the log, study and evaluation agree.
+- **Fewer buttons when they don't apply.** In FH Research Builder, Evaluate Family shows only for a person whose research lists children, and Same-Name Study only when the research found same-name signs. Either one also shows when the person already has that report.
+- **`upload_status.py`** has a read-only `show` option that prints one upload column without changing anything.
+- **Guides** (install guide Revision 35 and Quick Start Guide) describe the Same-Name Study and when each button shows, and list Rebuild Study.
+
 ## v1.10 (2026-12-18)
 
 - **Guides cover the Tools button.** The install guide (Revision 34) describes the Tools button in FH Research Builder: Cleanup Dry Run, Cleanup Final, the progress window, and that both run only on the main computer. Its section on `cleanup_superseded.py` now explains that the latest copy of each file is kept, along with two weeks of tracker backups, and the `--guides` option is gone. The scripts table matches.
