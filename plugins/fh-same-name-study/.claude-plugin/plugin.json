@@ -1,5 +1,5 @@
 {
   "name": "fh-same-name-study",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Tell apart people of the same name who are mixed together in FamilySearch (overlapping marriages, two fathers named, two households in one census): compare them side by side in a matrix, assign every record and tree profile to the right person, and build a Same-Name Study. Use for \"make a same-name study\"."
 }

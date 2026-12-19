@@ -8,6 +8,7 @@ Usage (from Genealogy/_tools):
   python3 upload_status.py <PID> note uploaded [date]                     # the Final Note was added
   python3 upload_status.py <PID> archived yes [date]                      # the folder was moved to the archive
   python3 upload_status.py <PID> archived no                              # restored from the archive
+  python3 upload_status.py <PID> <log|story|evaluation|note|archived> show  # print the value; changes nothing
 Add --tracker <path> to use another tracker file.
 
 "note" sets the "Final Note" column: the date the Final Note was added in FamilySearch (the
@@ -88,6 +89,22 @@ def new_value(current, action, date=None, kind=None):
     raise ValueError(f"unknown action {action!r}: use uploaded, rebuilt or no")
 
 
+def show_status(pid, kind, tracker=TRACKER):
+    """Print one upload column for a person, read-only (for example "3 Dec 2026", "No" or "(empty)").
+    A date means the file is in FamilySearch Memories and final."""
+    import openpyxl
+    ws = openpyxl.load_workbook(tracker, read_only=True)["Tracker"]
+    rows = ws.iter_rows(values_only=True)
+    head = list(next(rows))
+    col = COLUMNS[kind.lower()]
+    for r in rows:
+        if len(r) > 1 and r[1] == pid:
+            v = r[head.index(col)] if col in head and head.index(col) < len(r) else None
+            print(f"{col}: {v if v not in (None, '') else '(empty)'}")
+            return v
+    raise SystemExit(f"No tracker row with PID {pid}.")
+
+
 def set_status(pid, kind, action, date=None, tracker=TRACKER):
     import openpyxl
     col = COLUMNS[kind.lower()]
@@ -125,4 +142,7 @@ if __name__ == "__main__":
         del a[i:i + 2]
     if len(a) < 3 or a[1].lower() not in COLUMNS:
         raise SystemExit(__doc__)
-    set_status(a[0], a[1], a[2].lower(), " ".join(a[3:]) or None, tracker)
+    if a[2].lower() == "show":
+        show_status(a[0], a[1], tracker)
+    else:
+        set_status(a[0], a[1], a[2].lower(), " ".join(a[3:]) or None, tracker)

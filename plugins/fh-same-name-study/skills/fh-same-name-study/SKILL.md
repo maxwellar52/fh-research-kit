@@ -63,11 +63,12 @@ Save `json_data/studydata_<Full Name>.json` in the target's folder. The fields (
 - `people`: [[key, label], …], e.g. ["A", "MY JOHN – son of William Smith"]. Mark the target "MY …".
 - `matrix`: [[row label, cell for A, cell for B, …], …]. Rows in this order, leaving out any that are empty for everyone: Parents; Born / baptised; one row per census year (or a row for each decade group); 1st marriage; 2nd marriage (and more); Children (with mother's maiden name from GRO); Death; Burial; Tree profiles; Confidence. Keep cells short; cite sources by short title.
 - `tell_apart`: one line per deciding clue ("Groom's father: William = A, James = B").
-- `assignments`: [[Record (with URL), Belongs to, Deciding clue, Now on, Action], …].
-- `profiles`: [[PID, Name in tree, Is person, Action], …].
+- `assignments`: [[Record (with URL), Belongs to, Deciding clue, Now on, Action, key], …]. **The user's relative first:** list the rows person by person, A first, then B, C …, then "?" (records that could belong to more than one, or to none). Inside A, put the records that stay (Keep) first, in date order, then the ones to bring in (Move to A, Attach); inside the others, Keep first, then Move or Attach. The last item, `key`, is the person's key (or "?"); `evaluate.py` adds a heading row for each person.
+- `profiles`: [[PID, Name in tree, Is person, Action, key], …], in the same order: A's own profile and duplicates first, then A's wives, children and stepchildren, then B's, C's … and "?" last, each ending with its key.
 - `checks` (optional): [{"heading", "paras", "table"}], e.g. the GRO results table.
 - `searches`: [[Site / collection, Search terms, Result], …], including searches that found nothing.
-- `tree_intro`, `tree_actions`: step-by-step FamilySearch fixes grouped by profile, each with a reason the user can paste; cite profiles as "FamilySearch Family Tree, Name (PID), URL".
+- `tree_intro`, `tree_actions`: step-by-step FamilySearch fixes grouped by person (A first, then B, C …), each with a reason the user can paste; cite profiles as "FamilySearch Family Tree, Name (PID), URL". In A's group, put first what stays and comes in (merges into A's profile, records moved to A, fixes to A's facts and family), then what moves out (detaching other men's records, removing wrong spouses and children). A record moved from another man's profile to A goes in A's group, not his.
+- A GRO table in `checks` is grouped by person in the same way (`"groups"`, A first; see the fh-family-evaluation skill).
 - `unresolved`: the open questions.
 
 Never add a married name in parentheses to any name. Every URL must be a full https link.
@@ -83,11 +84,25 @@ python3 ../../../_tools/evaluate.py "json_data/studydata_<Full Name>.json" "<fil
 
 If it reports "PDF NOT MADE", run `python3 ../../../_tools/topdf.py "<file>.docx"`. Add `--md` only if the user asks for a Markdown copy.
 
-3. The study is not listed in the tracker (the app finds it from the "Same-Name Study_" file in the folder). Don't run tracker.py or upload_status.py for it.
+3. The study is not listed in the tracker (the app finds it from the "Same-Name Study_" file in the folder). Don't run tracker.py or upload_status.py for the study itself (step 7 does them for the log).
 
-### 7. Finish
+### 7. Point the log to the study and group its sources
+
+The target's research log carries a Same-Name Check warning (`same_name_check` in the data file) that asks for a study. Once the study is built, make the log name it instead, but only if the log is not yet in FamilySearch Memories:
+
+1. From `Genealogy/_tools`, run `python3 upload_status.py <PID> log show`. If it prints a date, the log is uploaded and final: leave the log and data file alone, and tell the user the log's warning still says "Consider a Same-Name Study" and will name the study at the next re-run.
+2. Otherwise, in `json_data/data_<Full Name>.json`, set `same_name_check.study` to the study's file name (no extension). If the data file has no `same_name_check` yet (an older log), add one: `checked` today and `signs` from the study's evidence (one short line each). Set `same_name_check.people` to the study's `people` (same keys and labels), and give every log source a 7th item: the key of the person the study assigns it to, or "?" if the study leaves it open. Change nothing else.
+   Then, from `Genealogy/_tools`, run `python3 regroup_sources.py "<json>" --also "<studydata json>"` (dry run), then the same with `--apply`. It sorts the log's sources by person, renumbers them and changes every S reference in both files. If it says the study data changed, rebuild the study (step 6's build command, after moving the copy just built to `Superseded/` with the date added).
+3. Move the current log .docx and .pdf into the person's `Superseded/` with the date added (b, c … for more on the same day), then rebuild from `Genealogy/_tools`:
+   - `python3 refill.py base/Ancestor_Research_Log_TEMPLATE.docx "<json>" "../<person folder>/<log>.docx"`
+   - `python3 topdf.py "../<person folder>/<log>.docx"`
+   - `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"` (set `tracker_entry` "Superseded copy" to the moved .docx first)
+   - `python3 upload_status.py <PID> log rebuilt`
+4. Say in one line that the log's warning now names the study and its sources are grouped by person.
+
+### 8. Finish
 
 - Send the PDF with SendUserFile, and close the Chrome tabs you opened.
 - In chat, show the people matrix in short form, the top tree actions (merges and moves) and the open questions.
-- If the target's research log disagrees with the study (a record assigned to the wrong person), say so and offer to rerun the log (rerun-ancestor-log).
+- If the target's research log disagrees with the study in its findings (a record assigned to the wrong person), say so and offer to rerun the log (rerun-ancestor-log) once the user has fixed FamilySearch.
 - Offer research logs (fh-research-sources) for any other person in the study the user wants to follow up.

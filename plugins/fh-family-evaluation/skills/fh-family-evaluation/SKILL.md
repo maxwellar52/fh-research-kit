@@ -89,6 +89,7 @@ For any child without a birth or death record, search the GRO online index at ht
 - Search surname + forename + sex + year ±1 or ±2, then filter the result rows to the family's district. For deaths, also search the surname alone with the district (no forename) to catch infants listed under another name.
 - Form quirks: changing the year, the range or Birth/Death reloads the page and may clear text boxes. Set those dropdowns first, then type the surname and forename, then pick the sex, then click Search. Read the results with `javascript_tool` over `tr` rows: the name row plus the next row (the GRO reference).
 - Write each reference as "1872 Dec qtr, Stoke upon Trent 6B/255". GRO entries have no permanent link, so record the search page URL.
+- **Same-name families: group the GRO table by person.** When the head of the family's research log found same-name signs (`same_name_check.signs` in their `data_<Full Name>.json`), or the GRO results themselves show another family of the same name (for example a second mother's maiden name in the same years), sort the GRO table by person. Use the same letters and labels as the person's `same_name_check.people`, or as their Same-Name Study's `people` if there is one, so the log, study and evaluation agree. A is the head of the family. If neither exists, make them: A = "My <first name> – son of <father>", then B, C … labelled by parents or spouse. Give the table `"groups": [[key, label], …]`, end every row with its key (or "?" when it could belong to more than one of them, or to none; never guess), and list the rows group by group (A first, "?" last), births then deaths in each. Name the last column "Relationship" and say who each entry is to that man ("Son, with Mary", "1st wife, Ann Jones"), since the heading row already says which man it is. `evaluate.py` adds a shaded heading row for each group. Without same-name signs, leave out `groups` and the keys.
 
 ### 7. Write the data file
 
@@ -97,11 +98,11 @@ Save `json_data/evaldata_<Father Full Name>.json` in the father's folder: `Famil
 - `header_line`: "<Father> <years> (<PID>) and <Mother> <years> (<PID>)   •   m. <date>, <place>   •   evaluated <date>"
 - `summary`: what is right, the counts (well supported / duplicate / grandchild / other family / unsourced), and the main problem in one paragraph. End with "No tree changes were made."
 - `footer`: "<Father> & <Mother> • <PID> • Family Evaluation <date>" (re-runs: add "(re-run N)")
-- `couple`, `children`: the verdict tables (bold with `**…**`)
+- `couple`, `children`: the verdict tables (bold with `**…**`). **The user's relative first:** in `couple`, the head of the family and his own wives come first, and anyone who belongs to another family last. In `children`, list the proven and probable children first (in birth order), then stepchildren, then duplicates, grandchildren and children of other families. Keep the # column as the tree order ("–" for a child not linked).
 - `mixed`: one paragraph per mixed-in family or unrelated person, plus how to tell the families apart
-- `checks`: the census count, the GRO results (with a table) and what would prove it
+- `checks`: the census count, the GRO results (with a table) and what would prove it (the GRO table grouped by person when there are same-name families: see step 6)
 - `searches`: every search, including ones that found nothing
-- `tree_intro`, `tree_actions`: step-by-step FamilySearch fixes. Give each a reason the user can paste, and cite tree profiles as "FamilySearch Family Tree, Name (PID), URL"
+- `tree_intro`, `tree_actions`: step-by-step FamilySearch fixes. Give each a reason the user can paste, and cite tree profiles as "FamilySearch Family Tree, Name (PID), URL". Put first the fixes that keep or bring people and records onto the head of the family's family (merges, links, facts), then those that move other families' people and records away. Don't number the titles: `evaluate.py` numbers them.
 - `unresolved`: the open questions
 - `tracker_entry`: the father's tracker row. The tracker has no column for the evaluation's file or date (the app finds the evaluation from its file in the folder), so if the tracker already has a row with this PID, give only `PID`. If there is no row, also give `Name` (never with a married name in parentheses), `FamilySearch URL`, `Birth`, `Death`, `In my line?`, `Folder` ("Genealogy/Family Research Logs/...") and `Status` (a one-line result and what is still to do); leave `Log file`, `Log date`, `Superseded copy` and `Story date` empty.
 

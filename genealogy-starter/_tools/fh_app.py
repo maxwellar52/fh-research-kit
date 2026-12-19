@@ -170,7 +170,27 @@ def folder_pid(folder):
     return m.group(1) if m else None
 
 
-SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv"}
+# a child row that starts with one of these means no child is known ("Not identified individually" is not
+# here: it means there are children, just not listed one by one)
+NO_ONE = ("none", "no ", "not researched", "not found", "not known", "unknown", "—", "-", "?")
+
+
+def has_children(D):
+    """True when a person's data file lists at least one real child (not "None found", "Not researched" …).
+    Only a person with children heads a family, so only they can have a Family Evaluation."""
+    for row in D.get("children") or []:
+        first = (row[0] if isinstance(row, (list, tuple)) and row else str(row or "")).strip().lower()
+        if first and not first.startswith(NO_ONE):
+            return True
+    return False
+
+
+def has_same_name_signs(D):
+    """True when the research's Same-Name Check found signs of another person of the same name mixed in."""
+    return bool((D.get("same_name_check") or {}).get("signs"))
+
+
+SUFFIXES ={"jr", "jr.", "sr", "sr.", "ii", "iii", "iv"}
 
 
 def split_name(name):
@@ -2433,6 +2453,10 @@ class App(tk.Tk):
                 bits.append("story written" if (D.get("story") or {}).get("file") else "no story yet")
                 if D.get("research_date"):
                     bits.append(f"researched {D['research_date']}")
+                # the research's Same-Name Check: signs that another person of the same name is mixed in
+                if (D.get("same_name_check") or {}).get("signs"):
+                    bits.append("same-name study done" if old_files(self.folder, "Same-Name Study_")
+                                else "⚠ same-name signs found: consider a Same-Name Study")
             except Exception as e:
                 bits.append(f"Could not read {dp.name}: {e}")
         if self.eval_files:
@@ -2474,11 +2498,14 @@ class App(tk.Tk):
     def set_buttons(self):
         dp = self.data_path() if self.folder else None
         has_story = False
+        D = None
         if dp:
             try:
-                has_story = bool((json.loads(dp.read_text(encoding="utf-8")).get("story") or {}).get("file"))
+                D = json.loads(dp.read_text(encoding="utf-8"))
+                has_story = bool((D.get("story") or {}).get("file"))
             except Exception:
                 pass
+        self.show_ask_buttons(D)
         states = {self.b_log: dp, self.b_story: has_story, self.b_eval: self.folder and self.eval_files,
                   self.b_study_rb: self.folder and self.study_files, self.b_study: dp,
                   self.b_track: dp, self.b_open: self.folder, self.b_fs: self.folder and folder_pid(self.folder),
@@ -2489,6 +2516,27 @@ class App(tk.Tk):
             b.state(["!disabled"] if ok and not self.busy else ["disabled"])
         self.set_final_note_button()
         self.set_archive_button()
+
+    def show_ask_buttons(self, D):
+        """Show Evaluate Family and Same-Name Study only when they apply to the chosen person, so the Ask
+        Claude row is not cluttered. Evaluate Family: the person's data file lists children (only the head
+        of a family is evaluated), or an evaluation already exists to re-run. Same-Name Study: the research's
+        Same-Name Check found signs, or a study already exists. With no person chosen, or a data file that
+        can't be read, both stay shown (greyed out by set_buttons when not usable)."""
+        if not self.folder or D is None:
+            family = study = True
+        else:
+            family = has_children(D) or bool(self.eval_files) or bool(old_files(self.folder, "Family Evaluation_"))
+            study = has_same_name_signs(D) or bool(self.study_files) or bool(old_files(self.folder, "Same-Name Study_"))
+        # Evaluate Family sits just after Write Story; Same-Name Study just before Upload Log
+        if family and not self.b_family.winfo_manager():
+            self.b_family.pack(side="left", padx=(0, 6), after=self.b_write)
+        elif not family and self.b_family.winfo_manager():
+            self.b_family.pack_forget()
+        if study and not self.b_study.winfo_manager():
+            self.b_study.pack(side="left", padx=(0, 6), before=self.b_upload)
+        elif not study and self.b_study.winfo_manager():
+            self.b_study.pack_forget()
 
     # ----- the archive -----
 

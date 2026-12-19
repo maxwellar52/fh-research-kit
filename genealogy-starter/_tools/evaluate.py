@@ -9,6 +9,8 @@ The JSON holds:
   children:  [[#, Child, PID, Verdict, Evidence / problems], ...]
   mixed:     [paragraph, ...]                        (other families / wrong attachments)
   checks:    [{"heading": str, "paras": [str], "table": {"head": [..], "rows": [[..]]}}, ...]
+             a table may add "groups": [[key, label], ...] (A = the target, B, C …); each row then ends with
+             its key (or "?"), the rows are sorted by group, and each group gets a heading row
   searches:  [[Site / collection, Search terms, Result], ...]
   tree_intro: str
   tree_actions: [[title, [step, ...]], ...]
@@ -21,8 +23,10 @@ from studydata_<Full Name>.json. It tells apart people of the same name who are 
   people:      [[key, label], ...]                   one column per person, e.g. ["A", "MY JOHN – son of William"]
   matrix:      [[row label, cell for A, cell for B, ...], ...]   (Parents, Baptism, 1841 … Death, Profiles)
   tell_apart:  [paragraph, ...]                      the clues that decide which person a record belongs to
-  assignments: [[Record (with URL), Belongs to, Deciding clue, Now on (PID), Action], ...]
-  profiles:    [[PID, Name in tree, Is person, Action], ...]
+  assignments: [[Record (with URL), Belongs to, Deciding clue, Now on (PID), Action, key], ...]
+  profiles:    [[PID, Name in tree, Is person, Action, key], ...]
+               key (optional) = a key from people, or "?": rows are listed by person, A (the target) first,
+               and each person gets a heading row; in A's assignments, Keep rows come before Move rows
   checks, searches, tree_intro, tree_actions, unresolved   as for an evaluation (checks optional)
 """
 import sys, json, re, copy, subprocess
@@ -37,6 +41,7 @@ TOOLS = Path(__file__).resolve().parent
 TEMPLATE = TOOLS / 'base' / 'Ancestor_Research_Log_TEMPLATE.docx'
 TOKEN_RE = re.compile(r'(https?://[^\s<>|]+[^\s<>|.,;:)\]])|\*\*(.+?)\*\*')
 HEAD_FILL = 'D9E2F3'
+GROUP_FILL = 'FFF2CC'   # heading row for one person's group in a table
 CELL_SZ = '19'  # half-points, as in the log tables
 
 data_path, out_base = sys.argv[1], sys.argv[2]
@@ -108,14 +113,32 @@ def shade(cell, fill):
     tcPr.append(sh)
 
 
-def table(head, rows, widths=None):
+def group_heads(groups):
+    """[[key, label], ...] -> {key: 'key – label'}, with '?' for rows not sorted."""
+    if not groups:
+        return None
+    g = {k: f'{k} – {v}' for k, v in groups}
+    g.setdefault('?', '? – Not sorted: could belong to more than one of them, or to none')
+    return g
+
+
+def table(head, rows, widths=None, groups=None):
+    """groups: [[key, label], ...]: a row's extra last item (after the columns) is its key, and a shaded
+    heading row starts each group. Sort the rows by group in the data file."""
+    g = group_heads(groups)
     t = doc.add_table(rows=1, cols=len(head))
     t.style = doc.styles['Table Grid']
     t.autofit = False
     for i, h in enumerate(head):
         c = t.rows[0].cells[i]; shade(c, HEAD_FILL)
         write(c.paragraphs[0]._p, h, bold=True, size=CELL_SZ)
+    last, merged = object(), []
     for r in rows:
+        if g and len(r) > len(head) and r[len(head)] != last:
+            last = r[len(head)]
+            cells = t.add_row().cells
+            m = cells[0].merge(cells[-1]); shade(m, GROUP_FILL); merged.append(m)
+            write(m.paragraphs[0]._p, g.get(last, str(last)), bold=True, size=CELL_SZ)
         cells = t.add_row().cells
         for i in range(len(head)):
             write(cells[i].paragraphs[0]._p, str(r[i]) if i < len(r) else '', size=CELL_SZ)
@@ -126,6 +149,8 @@ def table(head, rows, widths=None):
     for row in t.rows:
         for i, c in enumerate(row.cells):
             c.width = Inches(widths[i])
+    for m in merged:                            # a heading row spans the whole table
+        m.width = Inches(sum(widths))
     doc.add_paragraph()
     return t
 
@@ -148,9 +173,9 @@ if STUDY:
         para('• ' + tx)
     para('Record Assignments', 'Heading 1')
     table(['Record', 'Belongs to', 'Deciding clue', 'Now on', 'Action'], D['assignments'],
-          [2.9, 0.75, 2.6, 0.95, 2.6])
+          [2.9, 0.75, 2.6, 0.95, 2.6], groups=D['people'])
     para('Tree Profiles', 'Heading 1')
-    table(['PID', 'Name in tree', 'Is person', 'Action'], D['profiles'], [1.0, 2.4, 1.3, 5.1])
+    table(['PID', 'Name in tree', 'Is person', 'Action'], D['profiles'], [1.0, 2.4, 1.3, 5.1], groups=D['people'])
 else:
     # Header block (same look as the research log)
     para('Family Evaluation', 'Title')
@@ -176,7 +201,7 @@ for ch in D.get('checks', []):
     for tx in ch.get('paras', []):
         para(tx)
     if ch.get('table'):
-        table(ch['table']['head'], ch['table']['rows'])
+        table(ch['table']['head'], ch['table']['rows'], groups=ch['table'].get('groups'))
 
 para('Searches Performed', 'Heading 1')
 table(['Site / collection', 'Search terms', 'Result'], D['searches'], [1.8, 2.5, 3.0])
@@ -218,10 +243,15 @@ print('saved', out_docx)
 # Markdown copy (written only with --md)
 cell = lambda s: str(s).replace('|', '\\|').replace('\n', ' ')
 link = lambda s: re.sub(r'(?<!<)(https?://[^\s<>|]+[^\s<>|.,;:)\]])', r'<\1>', s)
-def mdt(head, rows):
+def mdt(head, rows, groups=None):
+    g = group_heads(groups)
     L.append('| ' + ' | '.join(head) + ' |'); L.append('|' + '---|' * len(head))
+    last = object()
     for r in rows:
-        L.append('| ' + ' | '.join(link(cell(c)) for c in r) + ' |')
+        if g and len(r) > len(head) and r[len(head)] != last:
+            last = r[len(head)]
+            L.append(f'| **{g.get(last, last)}** |' + ' |' * (len(head) - 1))
+        L.append('| ' + ' | '.join(link(cell(c)) for c in r[:len(head)]) + ' |')
     L.append('')
 if STUDY:
     L = ['# Same-Name Study', '', '*Telling apart people of the same name — FamilySearch Family Tree*', '',
@@ -230,8 +260,8 @@ if STUDY:
     mdt([''] + [f'{k}. {lab}' for k, lab in D['people']], D['matrix'])
     L += ['## 2. How to Tell Them Apart', ''] + [f'- {link(t)}' for t in D.get('tell_apart', [])] + ['']
     L += ['## 3. Record Assignments', '']
-    mdt(['Record', 'Belongs to', 'Deciding clue', 'Now on', 'Action'], D['assignments'])
-    L += ['## 4. Tree Profiles', '']; mdt(['PID', 'Name in tree', 'Is person', 'Action'], D['profiles'])
+    mdt(['Record', 'Belongs to', 'Deciding clue', 'Now on', 'Action'], D['assignments'], D['people'])
+    L += ['## 4. Tree Profiles', '']; mdt(['PID', 'Name in tree', 'Is person', 'Action'], D['profiles'], D['people'])
 else:
     L = ['# Family Evaluation', '', '*Parents and Children Check — FamilySearch Family Tree*', '',
          f"**{D['header_line']}**", '', link(D['summary']), '']
@@ -242,7 +272,7 @@ L += ['## Extra Checks', '']
 for ch in D.get('checks', []):
     L += [f"### {ch['heading']}", ''] + [link(t) + '\n' for t in ch.get('paras', [])]
     if ch.get('table'):
-        mdt(ch['table']['head'], ch['table']['rows'])
+        mdt(ch['table']['head'], ch['table']['rows'], ch['table'].get('groups'))
 L += ['## Searches Performed', '']; mdt(['Site / collection', 'Search terms', 'Result'], D['searches'])
 L += ['## Tree Actions Suggested', '', link(D['tree_intro']), '']
 for i, (t, steps) in enumerate(D['tree_actions'], 1):

@@ -2,6 +2,8 @@
 (7 sections, 6-column Sources table) from data_<Name>.json.
 Usage: python3 refill.py [base.docx] data.json out.docx
 With only two names, it starts from the blank base/Ancestor_Research_Log_TEMPLATE.docx.
+An optional "same_name_check" ({"checked", "signs": [...], "people": [[key, label], ...], "study"}) is shown
+just after the summary; with "people", each source row's 7th item (a key, or "?") groups the Sources table.
 """
 import sys, json, re, copy
 from docx import Document
@@ -79,6 +81,59 @@ paras = doc.paragraphs
 fill_p(paras[2]._p, D['header_line'], part, first_rpr(paras[2]._p))
 fill_p(paras[3]._p, D['summary'], part, first_rpr(paras[3]._p))
 
+
+def bold(rpr):
+    """A copy of rpr with bold on, put where Word expects it (after w:rStyle and w:rFonts)."""
+    b = copy.deepcopy(rpr) if rpr is not None else OxmlElement('w:rPr')
+    if b.find(qn('w:b')) is None:
+        pos = sum(1 for c in b if c.tag in (qn('w:rStyle'), qn('w:rFonts')))
+        b.insert(pos, OxmlElement('w:b'))
+    return b
+
+
+def same_name_check(after, chk):
+    """The Same-Name Check, straight after the summary: signs that another person of the same name
+    is mixed in (a shaded box), or one plain line when none were found. chk = {"checked": date,
+    "signs": [str, ...], "study": "Same-Name Study_..." (once a study exists)}."""
+    signs, study = chk.get('signs') or [], chk.get('study')
+    when = f" (checked {chk['checked']})" if chk.get('checked') else ''
+    if not signs:
+        lines = [('Same-Name Check: ', f'no signs of another person of the same name{when}.')]
+    else:
+        lines = [('⚠ Same-Name Check: ', f'signs that another person of the same name is mixed in{when}:')]
+        lines += [('', '•  ' + x) for x in signs]
+        if chk.get('people'):
+            lines.append(('People of this name, as grouped in the Sources table: ',
+                          '; '.join(f'{k} – {v}' for k, v in chk['people']) + '.'))
+        lines.append(('', f'See {study} in this folder.' if study else
+                      'Consider a Same-Name Study (the app\'s Same-Name Study button).'))
+    rpr = first_rpr(after)
+    for bold_part, text in lines:
+        p = copy.deepcopy(after)
+        fill_p(p, text, part, rpr)
+        if bold_part:
+            b = bold(rpr)
+            pPr = p.find(qn('w:pPr'))
+            (pPr.addnext if pPr is not None else (lambda r: p.insert(0, r)))(run_xml(bold_part, b))
+        if signs:  # light yellow shading so the warning stands out
+            pPr = p.find(qn('w:pPr'))
+            if pPr is None:
+                pPr = OxmlElement('w:pPr'); p.insert(0, pPr)
+            sh = OxmlElement('w:shd'); sh.set(qn('w:val'), 'clear'); sh.set(qn('w:color'), 'auto'); sh.set(qn('w:fill'), 'FFF2CC')
+            later = ('tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap', 'overflowPunct', 'topLinePunct',
+                     'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid', 'spacing', 'ind',
+                     'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection',
+                     'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr',
+                     'sectPr', 'pPrChange')   # w:shd must come before these in w:pPr
+            nxt = next((c for c in pPr if c.tag in {qn('w:' + t) for t in later}), None)
+            (nxt.addprevious if nxt is not None else pPr.append)(sh)
+        after.addnext(p)
+        after = p
+
+
+if D.get('same_name_check'):
+    same_name_check(paras[3]._p, D['same_name_check'])
+
 # Footer
 for sec in doc.sections:
     for fp in sec.footer.paragraphs:
@@ -86,12 +141,51 @@ for sec in doc.sections:
             fill_p(fp._p, D['footer'], sec.footer.part, first_rpr(fp._p))
 
 
-def fill_table(tbl, rows, link_cols=()):
+def shade(pr, fill):
+    sh = OxmlElement('w:shd'); sh.set(qn('w:val'), 'clear'); sh.set(qn('w:color'), 'auto'); sh.set(qn('w:fill'), fill)
+    pr.append(sh)
+
+
+def group_row(tmpl, text):
+    """One shaded, bold row across the whole table: the heading for one person's sources."""
+    tr = copy.deepcopy(tmpl)
+    tcs = tr.findall(qn('w:tc'))
+    for tc in tcs[1:]:
+        tr.remove(tc)
+    tc = tcs[0]
+    tcPr = tc.find(qn('w:tcPr'))
+    if tcPr is None:
+        tcPr = OxmlElement('w:tcPr'); tc.insert(0, tcPr)
+    for old in tcPr.findall(qn('w:tcW')) + tcPr.findall(qn('w:gridSpan')) + tcPr.findall(qn('w:shd')):
+        tcPr.remove(old)
+    gs = OxmlElement('w:gridSpan'); gs.set(qn('w:val'), str(len(tcs)))
+    tcPr.insert(0, gs)
+    shade(tcPr, 'D9E2F3')
+    later = {qn('w:noWrap'), qn('w:tcMar'), qn('w:textDirection'), qn('w:tcFitText'), qn('w:vAlign'), qn('w:hideMark')}
+    sh = tcPr.find(qn('w:shd'))                 # w:shd must come before these in w:tcPr
+    nxt = next((c for c in tcPr if c.tag in later), None)
+    if nxt is not None:
+        tcPr.remove(sh); nxt.addprevious(sh)
+    ps = tc.findall(qn('w:p'))
+    for extra in ps[1:]:
+        tc.remove(extra)
+    # the citation column's font: the # column's is smaller
+    rpr = first_rpr(tcs[1].find(qn('w:p'))) if len(tcs) > 1 else first_rpr(ps[0])
+    fill_p(ps[0], text, part, bold(rpr))
+    return tr
+
+
+def fill_table(tbl, rows, link_cols=(), groups=None):
+    """groups: {key: heading} — a source row's 7th item names its group; a heading row starts each."""
     trs = tbl._tbl.findall(qn('w:tr'))
     tmpl = copy.deepcopy(trs[1])
     for tr in trs[1:]:
         tbl._tbl.remove(tr)
+    last = object()
     for row in rows:
+        if groups and len(row) > 6 and row[6] != last:
+            tbl._tbl.append(group_row(tmpl, groups.get(row[6], str(row[6]))))
+            last = row[6]
         tr = copy.deepcopy(tmpl)
         for ci, tc in enumerate(tr.findall(qn('w:tc'))):
             ps = tc.findall(qn('w:p'))
@@ -109,7 +203,14 @@ fill_table(t[0], D['identification'])
 fill_table(t[1], D['vital_events'])
 fill_table(t[2], D['spouses'])
 fill_table(t[3], D['children'])
-fill_table(t[4], D['sources'], link_cols=(2,))
+# Same-name groups: when the check names the people (A = the target, B, C …), each person's sources
+# start with a heading row. regroup_sources.py puts the rows in group order first.
+chk = D.get('same_name_check') or {}
+groups = None
+if chk.get('people') and any(len(r) > 6 for r in D['sources']):
+    groups = {k: f'{k} – {v}' for k, v in chk['people']}
+    groups['?'] = '? – Not sorted: could belong to more than one of them, or to none'
+fill_table(t[4], D['sources'], link_cols=(2,), groups=groups)
 
 # Sources note (paragraph just before Sources table)
 prev = t[4]._tbl.getprevious()
