@@ -219,7 +219,7 @@ def birth_year(value):
 
 
 def last_first(name):
-    """ "Enoch Moulton" -> "Moulton, Enoch" (for the lists only)."""
+    """ "John Smith" -> "Smith, John" (for the lists only)."""
     last, given = split_name(name)
     return f"{last}, {given}" if given else last
 
