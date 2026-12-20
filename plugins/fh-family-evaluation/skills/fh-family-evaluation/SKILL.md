@@ -46,15 +46,15 @@ Open `https://www.familysearch.org/en/tree/person/details/<PID>` and read it wit
 
 ### 3. Read every attached source
 
-Do this for the father, the mother and **every** child. The source panel's details are not in `<main>`, and calling FamilySearch's API with a session token is blocked. So click each source and read the panel from the page. Once per session, run the whole of `Genealogy/_tools/fs_sources_helper.js` in `javascript_tool` on any familysearch.org page. It saves the helper in the site's localStorage, where it stays across pages.
+Do this for the father, the mother and **every** child. The source panel's details are not in `<main>`, so click each source and read the panel from the page, as the helper does. Never call FamilySearch's data service (its API) or read the session cookie: FamilySearch's Terms of Use need written permission for that, and the user chose the click method. Once per session, run the whole of `Genealogy/_tools/fs_sources_helper.js` in `javascript_tool` on any familysearch.org page. It saves the helper in the site's localStorage, where it stays across pages.
 
-Then, for each person, run one `browser_batch`:
+Then, for each person:
 
-1. `navigate` to `https://www.familysearch.org/en/tree/person/details/<PID>`;
-2. `javascript_tool` with `await (new (Object.getPrototypeOf(async function(){}).constructor)(localStorage.__x))()`;
-3. `get_page_text`, which returns the vitals plus one compact line per source.
+1. `navigate` to `https://www.familysearch.org/en/tree/person/details/<PID>`, on its own;
+2. in one `browser_batch`: `javascript_tool` with `(new (Object.getPrototypeOf(async function(){}).constructor)(localStorage.__x))(); 'started'` (start it, don't await it: a run takes 1 to 2 seconds a source and `javascript_tool` gives up after 45 seconds); `computer` wait 10 seconds, twice; `get_page_text`, which returns the vitals plus one compact line per source.
+3. If the page has no `SOURCES(` line yet, it is still running: wait 10 seconds and read again. Never start it twice on one page (it answers "already running"). The helper waits for the page and each source panel to load by itself.
 
-You can do two or three people per batch. The helper reads the first 22 sources. Check that its `SOURCES(n)` count matches the page (it says `n of N on the page` if not); untagged RecordSeek sources are marked `[RecordSeek]` and identified by their "Web Page (Link to the Record)" link. For a person with more (often the father), run it, then for the rest click the remaining source buttons in a page script that writes into `<main>` the same way. Keep each script under 40 seconds, or it times out. `javascript_tool` output is cut off at about 1,000 characters, so always write long text into `<main>` and read it back with `get_page_text`. Each RecordSeek source line also carries `NOTES:` (the Ancestry text). RecordSeek can attach one record to everyone named in it, so a source whose "Name" is a parent, sibling or spouse is correctly attached to this person when its Notes name them: never count it as a wrong attachment or mixed family on its title alone.
+Do one person at a time. The helper reads the first 22 sources. Check that its `SOURCES(n)` count matches the page (it says `n of N on the page` if not); untagged RecordSeek sources are marked `[RecordSeek]` and identified by their "Web Page (Link to the Record)" link. For a person with more (often the father), save that result, `navigate` to the page again, run `localStorage.__xstart='22'` in `javascript_tool`, then start the helper the same way for the next batch (numbered from 22); then '44' and so on. Its `SOURCES(…)` line says when there are more. `javascript_tool` output is cut off at about 1,000 characters, so always write long text into `<main>` and read it back with `get_page_text`. Each RecordSeek source line also carries `NOTES:` (the Ancestry text). RecordSeek can attach one record to everyone named in it, so a source whose "Name" is a parent, sibling or spouse is correctly attached to this person when its Notes name them: never count it as a wrong attachment or mixed family on its title alone.
 
 ### 4. Test each child
 

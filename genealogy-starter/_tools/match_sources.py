@@ -63,7 +63,11 @@ def key(u):
         d, h = re.search(r"[?&]dbid=(\d+)", u), re.search(r"[?&]h=(\d+)", u)
         if d and h:
             return f"anc:{d.group(1)}/{h.group(1)}"
-        m = re.search(r"collections/(\d+)/images/([^?#/]+)", u)
+        # Older RecordSeek links (about 2016): FreeBMD by name (db=FreeBMDDeath&h=…) and image viewer.
+        d, h = re.search(r"[?&]db=FreeBMD(Birth|Marriage|Death)", u), re.search(r"[?&]h=(\d+)", u)
+        if d and h:
+            return f"anc:{ {'Birth': 8912, 'Marriage': 8913, 'Death': 8914}[d.group(1)] }/{h.group(1)}"
+        m = re.search(r"collections/(\d+)/images/([^?#/]+)", u) or re.search(r"interactive\.ancestry\.[a-z.]+/(\d+)/([^?#/]+)", u)
         if m:
             return f"ancimg:{m.group(1)}/{m.group(2)}"
         return None

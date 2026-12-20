@@ -99,6 +99,9 @@ def same_name_check(after, chk):
     when = f" (checked {chk['checked']})" if chk.get('checked') else ''
     if not signs:
         lines = [('Same-Name Check: ', f'no signs of another person of the same name{when}.')]
+        if study:  # a study was made and its tree actions are done: say the mix-up is resolved
+            lines[0] = ('Same-Name Check: ', f'no signs of another person of the same name are left{when}. '
+                        f'The people once mixed in were separated as set out in {study} in this folder.')
     else:
         lines = [('⚠ Same-Name Check: ', f'signs that another person of the same name is mixed in{when}:')]
         lines += [('', '•  ' + x) for x in signs]
