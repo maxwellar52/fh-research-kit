@@ -27,7 +27,7 @@ Read the target's `data_<Full Name>.json` and, if present, `evaldata_*.json` and
 
 ### 2. Find the other people
 
-Open the target's FamilySearch Details, Sources and Hints tabs (read sources with `fs_sources_helper.js`, as in the fh-family-evaluation skill). Collect every sign of a second person:
+Open the target's FamilySearch Details, Sources and Hints tabs (read sources with `fs_sources_helper.js`, as in the fh-family-evaluation skill, in the reading method the request names (data set or click; see that skill's Reading method). The study compares the people in shared records, so read the target in click mode if data-set mode leaves out a census household or marriage partner you need). Collect every sign of a second person:
 
 - marriages or censuses that overlap in time (two wives alive at once, two households in the same census);
 - different fathers named in marriage or baptism records;

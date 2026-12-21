@@ -64,6 +64,39 @@ def save_settings(**kw):
         pass
 
 
+# How Claude reads a person's FamilySearch sources (the Builder's "FamilySearch reading" choice). It is
+# kept in the Genealogy folder, not in the home folder like the other settings, so the USB copy and the
+# skills (which read it when a request doesn't say) use the same choice:
+#   _tools/fs_settings.json  {"fs_read": "dataset"}  or  {"fs_read": "click"}
+# "dataset": FamilySearch's own data service, read from inside the open FamilySearch page (fast, all
+# sources at once); fs_sources_helper.js clicks instead whenever a request is refused.
+# "click": click each source and read its panel. With no file, the choice is click.
+FS_SETTINGS = "fs_settings.json"
+FS_READ_NAMES = {"dataset": "data set", "click": "click"}
+
+
+def fs_read(gen):
+    try:
+        v = json.loads((Path(gen) / "_tools" / FS_SETTINGS).read_text(encoding="utf-8")).get("fs_read")
+    except Exception:
+        v = None
+    return v if v in FS_READ_NAMES else "click"
+
+
+def set_fs_read(gen, mode):
+    p = Path(gen) / "_tools" / FS_SETTINGS
+    try:
+        s = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        s = {}
+    s["fs_read"] = mode
+    try:
+        p.write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8")
+        return True
+    except OSError:
+        return False
+
+
 def is_genealogy(p):
     try:
         return bool(p) and (Path(p) / "Family Research Logs").is_dir()
@@ -1514,6 +1547,15 @@ class App(tk.Tk):
         self.show_rebuild = tk.BooleanVar(value=bool(load_settings().get("show_rebuild")))
         ttk.Checkbutton(btns, text="Show rebuild tools", variable=self.show_rebuild,
                         command=self.toggle_rebuild).pack(side="right")
+        # how Claude reads FamilySearch: Data set (the default here) or Click (the fallback); saved in
+        # _tools/fs_settings.json and named in every research, rerun, evaluation and study request
+        self.fs_read_var = tk.StringVar(value="click")
+        fsr = ttk.Frame(btns)
+        fsr.pack(side="right", padx=(0, 18))
+        ttk.Label(fsr, text="FamilySearch reading:").pack(side="left", padx=(0, 4))
+        for mode, text in (("dataset", "Data set"), ("click", "Click")):
+            ttk.Radiobutton(fsr, text=text, value=mode, variable=self.fs_read_var,
+                            command=self.change_fs_read).pack(side="left", padx=(0, 4))
         rb = self.rebuild_box = ttk.Frame(right)
         rrow = ttk.Frame(rb)
         rrow.pack(fill="x", pady=(0, 4))
@@ -2202,6 +2244,7 @@ class App(tk.Tk):
         self.gen = Path(p)
         save_settings(genealogy=str(self.gen))
         self.gen_var.set(str(self.gen))
+        self.fs_read_var.set(fs_read(self.gen))
         if not (self.gen / TRACKER).is_file():
             self.say(f"Note: {TRACKER} is not in this folder, so the tracker will not be updated.\n")
         self.refresh()
@@ -2274,7 +2317,7 @@ class App(tk.Tk):
         if screen.result is None:              # Cancel: nothing is sent, and the name stays in the box
             self.status_var.set("Research cancelled. Nothing was sent to Claude.")
             return
-        self.send_request(research_request(text, screen.result))
+        self.send_request(research_request(text, screen.result) + self.fs_note())
         self.research_var.set("")
         # choose this person when Claude has made their folder (see show_waiting_person)
         self.waiting_pid = sorted(pids)[0] if len(pids) == 1 else None
@@ -2320,6 +2363,8 @@ class App(tk.Tk):
                    "study": f"make a same-name study for {who}",
                    "upload": f"upload the log for {who} to FamilySearch Memories",
                    "upload_story": f"upload the story for {who} to FamilySearch Memories"}[what]
+        if what in ("rerun", "evaluate", "study"):   # these read FamilySearch sources; uploads don't
+            request += self.fs_note()
         self.send_request(request)
 
     def send_request(self, request):
@@ -2589,6 +2634,22 @@ class App(tk.Tk):
         if r.get("notline"):
             return True
         return self.row_colour(r) == "done" and bool(r.get("final_note"))
+
+    def change_fs_read(self):
+        """The Builder's FamilySearch reading choice: save it in _tools/fs_settings.json."""
+        mode = self.fs_read_var.get()
+        if not self.gen:
+            return
+        if set_fs_read(self.gen, mode):
+            self.status_var.set(f"FamilySearch reading: {FS_READ_NAMES[mode]}. Claude uses this from the next request.")
+        else:
+            messagebox.showerror(APP, f"Couldn't save the choice in _tools/{FS_SETTINGS} (is the drive read-only?).")
+            self.fs_read_var.set(fs_read(self.gen))
+
+    def fs_note(self):
+        """The words added to a request that reads FamilySearch, so Claude knows which way to read it."""
+        mode = fs_read(self.gen) if self.gen else "click"
+        return f" (FamilySearch reading: {FS_READ_NAMES[mode]})"
 
     def toggle_rebuild(self, save=True):
         """Show or hide the Rebuild buttons (the "Show rebuild tools" tick box on the Builder)."""

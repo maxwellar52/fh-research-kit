@@ -25,6 +25,21 @@
 // never reads the sign-in cookie (FamilySearch's Terms of Use need written permission for scraping).
 // More than 22 sources: set localStorage.__xstart = '22' and run it again (then '44' …); the
 // numbering carries on from there. It resets to 0 after each run.
+//
+// TWO WAYS OF READING (the FH Research Builder app's "FamilySearch reading" setting, saved in
+// Genealogy/_tools/fs_settings.json as "fs_read": "dataset" or "click"; no file means click).
+// Before starting the helper, set localStorage.__xmode = 'dataset' or 'click' (it stays set).
+//  - click (the default): clicks each source and reads its panel, as described above.
+//  - dataset: reads the same sources from FamilySearch's own data service (/service/… URLs, the
+//    same requests the person page makes for itself), from inside the open page. The browser sends
+//    the user's sign-in with them by itself: the helper never reads or copies the sign-in cookie,
+//    and it never calls /platform/ (that needs a token). Two or three requests a person, all
+//    sources at once (no 22-source limit), in a few seconds. It reads only, never writes. It gives
+//    the same output lines, except that an indexed FamilySearch record's other people (household
+//    members, the spouse in a marriage index) are not listed: only the record's own ID is in IDS.
+//    If any request is refused or doesn't return data (signed out, a bot check, access withdrawn),
+//    it reads that person by clicking instead and says why on its "MODE:" line.
+// The output's second line says which way was used: "MODE: data set" or "MODE: click".
 localStorage.__x = String.raw`if(window.__xrun) return 'already running'; window.__xrun=1;
 const W=ms=>new Promise(r=>setTimeout(r,ms));
 const until=async(ms,f)=>{const e=Date.now()+ms; while(Date.now()<e){ if(f()) return true; await W(150); } return !!f();};
@@ -52,6 +67,40 @@ const vit=main.split('Sources (')[0].replace(/Quality Score[\s\S]*?Vitals\n/,'')
 // A [RecordSeek] source's record ID comes from its "Web Page (Link to the Record)" link.
 const sh=[...document.querySelectorAll('main *')].filter(e=>e.children.length<=2&&/^Sources \(\d+\)$/.test((e.innerText||'').trim())).pop();
 const N=sh?+sh.innerText.match(/\d+/)[0]:0;
+// ---- data-set reading (localStorage.__xmode = 'dataset'); on any refusal, fall through to clicking
+const MODE=String(localStorage.__xmode||'click').toLowerCase(); let modeNote='';
+if(MODE==='dataset'){ try{
+ const pid=(location.pathname.match(/details\/([A-Z0-9]{3,4}-[A-Z0-9]{3,4})/i)||[])[1];
+ if(!pid) throw new Error('no PID in the page address');
+ const get=async u=>{ const r=await fetch(u,{credentials:'include',headers:{Accept:'application/json'}}); const t=await r.text();
+  if(!r.ok) throw new Error(r.status+' from '+u.split('?')[0]); try{ return JSON.parse(t); }catch(e){ throw new Error('no data ('+r.status+') from '+u.split('?')[0]); } };
+ const er=await get('/service/tree/tf/person/'+pid+'/entityref?version=2');
+ const refs=(er.entityRefs||[]).filter(e=>e.value&&e.value.type==='SOURCE');
+ const tagOf={}, rsRef={};
+ refs.forEach(e=>{ tagOf[e.value.uri]=(e.affectedConclusionTypes||[]).map(t=>String(t).split('/').pop());
+  if(/RecordSeek/i.test((e.attribution||{}).changeMessage||'')) rsRef[e.value.uri]=1; });
+ const srcs=[];
+ for(let i=0;i<refs.length;i+=20){ const ids=refs.slice(i,i+20).map(e=>e.value.uri);
+  const j=await get('/service/tree/links/sources/'+ids.join(',')+'?readExternalData=true'); srcs.push(...(j.sources||[])); }
+ if(srcs.length!==refs.length) throw new Error('read '+srcs.length+' of '+refs.length+' sources');
+ const ev=s=>s.event||{};
+ srcs.sort((a,b)=>String(ev(a).sortKey||'Z').localeCompare(String(ev(b).sortKey||'Z')));
+ const clean=x=>String(x||'').replace(/<[^>]+>/g,'').replace(/\|/g,'/').replace(/\s+/g,' ').trim();
+ const urlsIn=x=>String(x||'').match(/https?:\/\/[^\s"<>]+/g)||[];
+ const lines=srcs.map((s,i)=>{ const e=ev(s);
+  const rs=rsRef[s.id]||/RecordSeek/i.test(String(s.citationJustification||'')+String(s.notesJustification||'')+String(s.notes||''));
+  const fm=new Map(); ((s.evidence||{}).facts||[]).filter(f=>f.factType!=='OTHER'&&f.value).forEach(f=>{ const v=clean(f.value);
+   if(!fm.has(f.factType)||v.length>fm.get(f.factType).length) fm.set(f.factType,v); });   // one value per field ("Gender F" and "Gender Female" → Female)
+  const facts=[...fm].map(([k,v])=>(k==='Name'?'':k+' ')+v);
+  const head=[e.displayDate||e.sortYear||'', e.factType||''].filter(Boolean).join(' • ');
+  const parts=[head, clean(s.title), clean(e.eventPlace), ...facts].filter(Boolean);
+  const notes=(s.sourceType!=='FSREADONLY'&&s.notes)?clean(s.notes).slice(0,1500):'';
+  const ids=[...new Set([(s.uri||{}).uri, ...urlsIn(s.citation), ...urlsIn(s.notes)].filter(Boolean).map(K).filter(Boolean))];
+  return i+') '+(rs?'[RecordSeek] ':'')+'TAGS:'+(tagOf[s.id]||[]).length+'|'+parts.join('|')+(notes?'|NOTES:'+notes:'')+'|IDS:'+(ids.join(',')||'none'); });
+ const pre=document.createElement('pre');
+ pre.textContent='VITALS: '+vit+'\nMODE: data set\nSOURCES('+lines.length+(N&&N!==lines.length?' of '+N+' on the page':'')+'):\n'+lines.join('\n');
+ const m0=document.querySelector('main'); m0.innerHTML=''; m0.appendChild(pre); window.__xrun=0; return 'ok (data set) '+lines.length;
+ }catch(err){ modeNote='MODE: click (data set refused: '+String((err&&err.message)||err).slice(0,120)+')\n'; } }
 const isSrc=b=>{const x=b.innerText.trim(); return x.length>6&&!/^(ADD SOURCE|REVIEW HINTS?|DISMISS|VIEW ALL|SEE ALL|SHOW ALL|SHOW MORE|SHOW LESS|VIEW TREE|VIEW RELATIONSHIP|FOLLOW|EDIT|VIEW|DETACH|SORT|FILTER)\b/i.test(x);};
 let btns=[], c=sh; for(let i=0;i<8&&c;i++){ c=c.parentElement; const bs=[...c.querySelectorAll('button')].filter(isSrc); if(bs.length>=N&&bs.length){btns=bs;break;} }
 if(!btns.length) btns=[...document.querySelectorAll('button')].filter(b=>/^\d{4}\s*•/.test(b.innerText.trim()));
@@ -86,5 +135,5 @@ for(const b of sel){ const want=(b.innerText.trim().split('\n').map(x=>x.trim())
 }
 const m=document.querySelector('main'); const pre=document.createElement('pre');
 const rng=(S0||btns.length>S0+22)?' – read '+(S0+1)+'–'+(S0+out.length)+(btns.length>S0+22?'; more: set localStorage.__xstart = \''+(S0+22)+'\' and run again':''):'';
-pre.textContent='VITALS: '+vit+'\nSOURCES('+btns.length+(N&&N!==btns.length?' of '+N+' on the page':'')+rng+'):\n'+out.map((s,i)=>(S0+i)+') '+s).join('\n');
+pre.textContent='VITALS: '+vit+'\n'+(modeNote||'MODE: click\n')+'SOURCES('+btns.length+(N&&N!==btns.length?' of '+N+' on the page':'')+rng+'):\n'+out.map((s,i)=>(S0+i)+') '+s).join('\n');
 m.innerHTML=''; m.appendChild(pre); window.__xrun=0; return 'ok '+out.length+' of '+btns.length;`; 'saved'
