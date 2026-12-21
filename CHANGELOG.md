@@ -3,6 +3,12 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.14 (2026-12-21)
+
+- **Cleanup always deletes superseded Word copies of reports.** Logs, stories, Family Evaluations and Same-Name Studies are kept as PDF only, so `cleanup_superseded.py` (and the app's Cleanup Dry Run and Cleanup Final) now always deletes a superseded Word copy of one of them ("Log_", "Story_", "Family Evaluation_" or "Same-Name Study_" ... .docx). Their PDF copies are kept as before, the latest of each.
+- **FH Research Builder on a USB drive:** the archive is never kept on a USB copy, so the Show Archive tab is greyed out and can't be opened, and the Archive button stays hidden. If Show Archive was open, the app goes back to the Builder.
+- **Guides:** the install guide (Revision 39) says superseded Word copies of logs, stories and reports are always deleted.
+
 ## v1.13 (2026-12-20)
 
 - **PDF only.** Logs, stories, Family Evaluations and Same-Name Studies are now kept as PDF only, the format FamilySearch Memories takes. The scripts still build a Word file as a step, then `topdf.py --pdf-only` (or `evaluate.py --pdf-only`) makes the PDF and deletes the Word file. If no PDF can be made, the Word file is kept. Everything can be rebuilt from the data files.
