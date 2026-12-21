@@ -30,15 +30,19 @@
 // Genealogy/_tools/fs_settings.json as "fs_read": "dataset" or "click"; no file means click).
 // Before starting the helper, set localStorage.__xmode = 'dataset' or 'click' (it stays set).
 //  - click (the default): clicks each source and reads its panel, as described above.
-//  - dataset: reads the same sources from FamilySearch's own data service (/service/… URLs, the
-//    same requests the person page makes for itself), from inside the open page. The browser sends
-//    the user's sign-in with them by itself: the helper never reads or copies the sign-in cookie,
-//    and it never calls /platform/ (that needs a token). Two or three requests a person, all
-//    sources at once (no 22-source limit), in a few seconds. It reads only, never writes. It gives
-//    the same output lines, except that an indexed FamilySearch record's other people (household
-//    members, the spouse in a marriage index) are not listed: only the record's own ID is in IDS.
+//  - dataset: reads the same sources from FamilySearch's own data service, from inside the open
+//    page: the source list and descriptions from /service/… (the requests the person page makes for
+//    itself), then each indexed FamilySearch record in full from /platform/records/personas/<id>
+//    (everyone in the record with ages, birthplaces, occupations and relationships, plus piece/folio,
+//    volume/page). The record service needs the sign-in token, which the helper takes from the page's
+//    own session cookie. The token is
+//    sent only to familysearch.org with these read requests and is never shown, returned or saved.
+//    All sources at once (no 22-source limit), one record request every quarter second. It reads
+//    only, never writes. Each FamilySearch record's line carries "Record person:", "Record:" and
+//    "Other People on This Record:", and its IDS list the other people's record IDs too, as in click mode.
 //    If any request is refused or doesn't return data (signed out, a bot check, access withdrawn),
-//    it reads that person by clicking instead and says why on its "MODE:" line.
+//    it reads that person by clicking instead and says why on its "MODE:" line. A record that is
+//    gone (404) is noted on its line and the rest carry on.
 // The output's second line says which way was used: "MODE: data set" or "MODE: click".
 localStorage.__x = String.raw`if(window.__xrun) return 'already running'; window.__xrun=1;
 const W=ms=>new Promise(r=>setTimeout(r,ms));
@@ -86,6 +90,45 @@ if(MODE==='dataset'){ try{
  const ev=s=>s.event||{};
  srcs.sort((a,b)=>String(ev(a).sortKey||'Z').localeCompare(String(ev(b).sortKey||'Z')));
  const clean=x=>String(x||'').replace(/<[^>]+>/g,'').replace(/\|/g,'/').replace(/\s+/g,' ').trim();
+ // Full record details (everyone in the record, ages, relationships, piece/folio, volume/page) come from
+ // FamilySearch's record service, which needs the sign-in token. It is taken from the page's own session
+ // cookie and sent only to familysearch.org with these read requests: it is never shown, returned or saved.
+ const tk=(document.cookie.match(/(?:^|;\s*)fssessionid=([^;]+)/)||[])[1];
+ if(!tk) throw new Error('no sign-in token in the page (signed out?)');
+ const rec={};
+ for(const s of srcs){ const u=(s.uri||{}).uri||''; const k=K(u);
+  if(s.sourceType!=='FSREADONLY'||!k||!/ark:\/61903\/1:1:/.test(u)) continue;
+  const id=k.slice(3); await W(250);                               // one record at a time, gently
+  const r=await fetch('/platform/records/personas/'+id,{headers:{Accept:'application/x-gedcomx-v1+json',Authorization:'Bearer '+tk}});
+  if(r.status===404||r.status===410){ rec[s.id]={id,missing:r.status}; continue; }   // record withdrawn: note it, carry on
+  if(!r.ok) throw new Error(r.status+' from the record details of '+id);
+  try{ rec[s.id]={id, j:await r.json()}; }catch(e){ throw new Error('no data from the record details of '+id); } }
+ const tl=x=>String(x||'').split('/').pop();
+ const fv=f=>(f.values||[]).map(v=>v.text||'').sort((a,b)=>b.length-a.length)[0]||'';
+ // clerical fields left out (batch, film, image and system numbers); register references are kept
+ const DROPF=/^(CdsBatchId|RecordVersion|BatchLocality|UserModified|TravelerTitle|SortKey|PublicationStatus|RecordGroup|VisStatus|FsVisStatus|PpqId|ExtData|FsUnsupported|ExtImageId|RecordId|ExtRecordType|ExtRecordId|SourceHouseholdId|UniqueIdentifier|UniqueId|ImageNbr|ImageNumber|ImageApid|ImageArk|DigitalFilmNbr|DigitalFilmNumber|FilmNbr|FilmNumber|ExtLineNbr|FsModelVer|SystemOfRecord|SystemOfOrigin|FsDisplayType|BatchId|UdeBatchNbr|UdeBatchNumber|PacketLtr|PacketLetter|PubUnit|CollectionId|RecordNbr|RecordNumber|MiscFlag.*)$/;
+ const ark=p=>(((p.identifiers||{})['http://gedcomx.org/Persistent'])||[])[0]||'';
+ const pname=p=>clean(((((p.names||[])[0]||{}).nameForms||[])[0]||{}).fullText)||'(no name)';
+ const fieldsOf=(o,other)=>(o.fields||[]).filter(f=>!DROPF.test(tl(f.type))&&!(other&&/^Source/.test(tl(f.type)))&&fv(f)&&!/^\{/.test(fv(f))).map(f=>tl(f.type)+' '+clean(fv(f)));
+ const factsOf=p=>(p.facts||[]).filter(f=>tl(f.type)!=='Census').map(f=>[tl(f.type),f.date&&f.date.original,f.place&&f.place.original,f.value].filter(Boolean).map(clean).join(' '));
+ const rel=(j,me,p)=>{ const R=j.relationships||[], P='#'+p.id, M='#'+me.id, g=tl((p.gender||{}).type);
+  for(const r of R){ const a=(r.person1||{}).resource, b=(r.person2||{}).resource, t=tl(r.type);
+   if(t==='Couple'&&((a===P&&b===M)||(a===M&&b===P))) return 'Spouse';
+   if(t==='ParentChild'&&a===P&&b===M) return g==='Male'?'Father':g==='Female'?'Mother':'Parent';
+   if(t==='ParentChild'&&a===M&&b===P) return g==='Male'?'Son':g==='Female'?'Daughter':'Child'; }
+  for(const r of R){ if(tl(r.type)!=='ParentChild'||(r.person1||{}).resource!==P) continue; const kid=(r.person2||{}).resource;
+   if(R.some(c=>tl(c.type)==='Couple'&&[(c.person1||{}).resource,(c.person2||{}).resource].includes(kid)&&[(c.person1||{}).resource,(c.person2||{}).resource].includes(M)))
+    return g==='Female'?'Mother-in-law':'Father-in-law'; }
+  return ''; };
+ const detail=s=>{ const d=rec[s.id]; if(!d) return null; if(d.missing) return {txt:'Record details: not found ('+d.missing+')',ids:[]};
+  const j=d.j, ps=j.persons||[]; const me=ps.find(p=>ark(p).toUpperCase().includes(d.id))||ps.find(p=>p.principal)||ps[0];
+  if(!me) return null;
+  const desc=(p,other)=>[pname(p), tl((p.gender||{}).type), other?rel(j,me,p):'', ...fieldsOf(p,other), ...factsOf(p)].filter(Boolean).join(', ');
+  const others=ps.filter(p=>p!==me); const rf=fieldsOf(j,false);
+  const parts=['Record person: '+desc(me,false)];
+  if(rf.length) parts.push('Record: '+rf.join('; '));
+  if(others.length) parts.push('Other People on This Record: '+others.map(p=>desc(p,true)).join(' / '));
+  return {txt:parts.join('|'), ids:others.map(ark).filter(Boolean)}; };
  const urlsIn=x=>String(x||'').match(/https?:\/\/[^\s"<>]+/g)||[];
  const lines=srcs.map((s,i)=>{ const e=ev(s);
   const rs=rsRef[s.id]||/RecordSeek/i.test(String(s.citationJustification||'')+String(s.notesJustification||'')+String(s.notes||''));
@@ -93,9 +136,10 @@ if(MODE==='dataset'){ try{
    if(!fm.has(f.factType)||v.length>fm.get(f.factType).length) fm.set(f.factType,v); });   // one value per field ("Gender F" and "Gender Female" → Female)
   const facts=[...fm].map(([k,v])=>(k==='Name'?'':k+' ')+v);
   const head=[e.displayDate||e.sortYear||'', e.factType||''].filter(Boolean).join(' • ');
-  const parts=[head, clean(s.title), clean(e.eventPlace), ...facts].filter(Boolean);
+  const dt=detail(s);
+  const parts=[head, clean(s.title), clean(e.eventPlace), ...(dt?[dt.txt]:facts)].filter(Boolean);
   const notes=(s.sourceType!=='FSREADONLY'&&s.notes)?clean(s.notes).slice(0,1500):'';
-  const ids=[...new Set([(s.uri||{}).uri, ...urlsIn(s.citation), ...urlsIn(s.notes)].filter(Boolean).map(K).filter(Boolean))];
+  const ids=[...new Set([(s.uri||{}).uri, ...(dt?dt.ids:[]), ...urlsIn(s.citation), ...urlsIn(s.notes)].filter(Boolean).map(K).filter(Boolean))];
   return i+') '+(rs?'[RecordSeek] ':'')+'TAGS:'+(tagOf[s.id]||[]).length+'|'+parts.join('|')+(notes?'|NOTES:'+notes:'')+'|IDS:'+(ids.join(',')||'none'); });
  const pre=document.createElement('pre');
  pre.textContent='VITALS: '+vit+'\nMODE: data set\nSOURCES('+lines.length+(N&&N!==lines.length?' of '+N+' on the page':'')+'):\n'+lines.join('\n');
