@@ -40,6 +40,12 @@ Builder: pick a person in the list on the left.
     the Final Note isn't added yet.
   - Show rebuild tools: tick it to show Rebuild Research, Rebuild Story, Rebuild Evaluation,
     Rebuild Study and Update Tracker. They only remake files from the data Claude saved.
+  - FamilySearch reading: Data set or Click. It tells Claude how to read a person's
+    FamilySearch sources, and is added to every Research, Rerun, Evaluate Family and
+    Same-Name Study request. Click (the default) opens each source and reads it. Data set
+    reads all of them at once from FamilySearch's own data service, inside the open page;
+    use it only if FamilySearch has told you reading this way is acceptable for you. The
+    choice is saved in _tools/fs_settings.json, so a USB copy uses it too.
   - Archive (top right): appears when a person's log and story are both uploaded and their
     Final Note is added, or for anyone in "XXNot in my line". It moves their folder to
     "Genealogy Archive/Family Research Logs" beside the Genealogy folder, so it isn't copied
