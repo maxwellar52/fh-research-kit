@@ -3,6 +3,15 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.12 (2026-12-20)
+
+- **FamilySearch reading: Data set or Click.** FH Research Builder's Builder tab has a new "FamilySearch reading" choice, saved in `_tools/fs_settings.json` and added to every Research, Rerun, Evaluate Family and Same-Name Study request. Click (the default) clicks each source and reads its panel, as before. Data set has `fs_sources_helper.js` read all of a person's sources at once from FamilySearch's own data service, from inside the open page, with each indexed record in full (everyone in it, with ages, relationships and register references) and no 22-source limit. Use Data set only if FamilySearch has told you reading this way is acceptable for you. If a request is refused, the helper clicks instead and says why. Nothing is ever written back to FamilySearch except the Final Note.
+- **Steadier source reading.** The helper is started without waiting on it and read back about 10 seconds later, so long runs no longer time out. In click mode, people with more than 22 sources are read in batches of 22.
+- **Skills updated** to match: `fh-research-sources`, `rerun-ancestor-log`, `fh-family-evaluation` and `fh-same-name-study`.
+- **`match_sources.py`** recognises older RecordSeek links (FreeBMD by name and the old Ancestry image viewer), so more attached sources match by record ID.
+- **`refill.py`:** once a Same-Name Study is made and its tree actions are done, the log's Same-Name Check says the mix-up is resolved and names the study.
+- **Guides:** the install guide describes the FamilySearch reading choice. The app's README.txt lists the Same-Name Study and Rebuild Study buttons and says when Evaluate Family and Same-Name Study show.
+
 ## v1.11 (2026-12-19)
 
 - **Same-Name Study.** A new skill, `fh-same-name-study`, tells apart people of the same name who are mixed together in FamilySearch: two marriages that overlap, two different fathers named, or two households in one census. It compares them side by side, assigns every record and tree profile to the right person, and builds a landscape Same-Name Study with `evaluate.py`. FH Research Builder has a Same-Name Study button and a Rebuild Study button.
