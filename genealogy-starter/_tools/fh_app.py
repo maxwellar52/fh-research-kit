@@ -837,15 +837,30 @@ class TabButton(tk.Canvas):
         pts = [r, 0, x2 - r, 0, x2, 0, x2, r, x2, y2 - r, x2, y2, x2 - r, y2, r, y2, 0, y2, 0, y2 - r, 0, r, 0, 0]
         self.shape = self.create_polygon(pts, smooth=True, splinesteps=24, fill=self.OFF, outline="")
         self.label = self.create_text(w / 2, h / 2, text=text, fill=self.OFF_TEXT, font=f)
-        self.command, self.on = command, False
-        self.bind("<Enter>", lambda e: self.on or self.itemconfig(self.shape, fill=self.OVER))
-        self.bind("<Leave>", lambda e: self.on or self.itemconfig(self.shape, fill=self.OFF))
-        self.bind("<ButtonRelease-1>", lambda e: self.command())
+        self.command, self.on, self.enabled = command, False, True
+        self.bind("<Enter>", lambda e: self.on or not self.enabled or self.itemconfig(self.shape, fill=self.OVER))
+        self.bind("<Leave>", lambda e: self.on or not self.enabled or self.itemconfig(self.shape, fill=self.OFF))
+        self.bind("<ButtonRelease-1>", lambda e: self.enabled and self.command())
 
     def set_on(self, on):
         self.on = on
-        self.itemconfig(self.shape, fill=self.ON if on else self.OFF)
-        self.itemconfig(self.label, fill=self.ON_TEXT if on else self.OFF_TEXT)
+        self._paint()
+
+    def state(self, spec):
+        """Takes ["disabled"] or ["!disabled"], like a ttk button. A disabled tab is greyed out and can't be opened."""
+        self.enabled = "disabled" not in spec
+        self.config(cursor="hand2" if self.enabled else "arrow")
+        self._paint()
+
+    def _paint(self):
+        if self.on:
+            fill, text = self.ON, self.ON_TEXT
+        elif self.enabled:
+            fill, text = self.OFF, self.OFF_TEXT
+        else:
+            fill, text = BlueButton.OFF, BlueButton.OFF_TEXT
+        self.itemconfig(self.shape, fill=fill)
+        self.itemconfig(self.label, fill=text)
 
 
 def site_label(site, addr):
@@ -2676,12 +2691,19 @@ class App(tk.Tk):
 
     def set_archive_button(self):
         """The Archive button at the top right shows only when a person is chosen and their log and story
-        are both uploaded and their Final Note is added, or when the person is in "XXNot in my line". Never for a person with no tracker row."""
+        are both uploaded and their Final Note is added, or when the person is in "XXNot in my line". Never for a person with no tracker row.
+        On a USB drive (or wherever archive_problem objects) the archive is never used: the Archive button
+        is hidden and the Show Archive tab is greyed out."""
         if not hasattr(self, "b_archive"):
             return
+        no_archive = bool(self.gen and archive_problem(self.gen))
+        if hasattr(self, "arch_tab") and str(self.arch_tab) in getattr(self, "tab_buttons", {}):
+            if no_archive and self.nb.select() == str(self.arch_tab):
+                self.nb.select(0)                # back to the Builder (this runs tab_changed again)
+            self.tab_buttons[str(self.arch_tab)].state(["disabled"] if no_archive else ["!disabled"])
         pid = self.current_pid()
         r = pid and next((x for x in self.up_rows if x["pid"].upper() == pid.upper()), None)
-        if self.archive_due(r):
+        if not no_archive and self.archive_due(r):
             if not self.b_archive.winfo_manager():
                 self.b_archive.pack(side="right")
             self.b_archive.state(["disabled"] if self.busy else ["!disabled"])
