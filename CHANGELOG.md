@@ -3,6 +3,16 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.13 (2026-12-20)
+
+- **PDF only.** Logs, stories, Family Evaluations and Same-Name Studies are now kept as PDF only, the format FamilySearch Memories takes. The scripts still build a Word file as a step, then `topdf.py --pdf-only` (or `evaluate.py --pdf-only`) makes the PDF and deletes the Word file. If no PDF can be made, the Word file is kept. Everything can be rebuilt from the data files.
+- **`story.py` no longer needs the log's Word file.** When there is none, it builds a temporary one from the data file to copy the log's look, then deletes it. In FH Research Builder, Rebuild Story no longer stops when the log's Word file is missing.
+- **Tracker names the PDF.** `tracker.py` writes the .pdf name in the "Log file" and "Superseded copy" columns, even when an older data file says .docx.
+- **FH Research Builder** keeps only the PDF when you click Rebuild Research, Rebuild Story, Rebuild Evaluation or Rebuild Study.
+- **Skills updated** to match: `fh-build-log`, `fh-write-story`, `rerun-ancestor-log`, `fh-family-evaluation`, `fh-same-name-study` and `upload-log-memory`.
+- **Fixed: `regroup_sources.py` was missing from the kit.** The skills that sort a log's sources by person use it; it is now included.
+- **Guides:** the install guide (Revision 38), the Quick Start Guide and both READMEs describe PDF-only and the FamilySearch reading choice. The install guide's scripts table lists `regroup_sources.py`, `organize_folders.py` and `make_icon.py`.
+
 ## v1.12 (2026-12-20)
 
 - **FamilySearch reading: Data set or Click.** FH Research Builder's Builder tab has a new "FamilySearch reading" choice, saved in `_tools/fs_settings.json` and added to every Research, Rerun, Evaluate Family and Same-Name Study request. Click (the default) clicks each source and reads its panel, as before. Data set has `fs_sources_helper.js` read all of a person's sources at once from FamilySearch's own data service, from inside the open page, with each indexed record in full (everyone in it, with ages, relationships and register references) and no 22-source limit. Use Data set only if FamilySearch has told you reading this way is acceptable for you. If a request is refused, the helper clicks instead and says why. Nothing is ever written back to FamilySearch except the Final Note.
