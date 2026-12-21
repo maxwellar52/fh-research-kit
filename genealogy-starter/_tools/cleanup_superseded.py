@@ -7,7 +7,9 @@ Copies of the same file are grouped by their name with the date and note taken o
     fh_app_before_related_filter_2026-12-08.py, fh_app_20261217_005650.py
 are all copies of fh_app.py, and only the newest is kept. "SKILL_fh-build-log_..." and
 "fh-build-log SKILL (...)" count as the same file. A .docx and a .pdf are kept apart
-(one of each). The newest is chosen by the date in the name (with its time or b/c/d
+(one of each). Logs, stories, Family Evaluations and Same-Name Studies are kept as PDF
+only, so a superseded Word copy of one of them ("Log_", "Story_", "Family Evaluation_" or
+"Same-Name Study_" ... ".docx") is always deleted; only its PDF copies are kept. The newest is chosen by the date in the name (with its time or b/c/d
 letter), then by the file's modified time. A copy whose name says it is broken
 ("emptied by failed save", "corrupt" ...) is not kept if there is another copy.
 
@@ -40,6 +42,8 @@ BROKEN = re.compile(r'emptied|failed|broken|corrupt', re.IGNORECASE)
 TRACKER_KEY = ('aaresearch_tracker', '.xlsx')   # group_key drops the leading _
 TRACKER_ALL_DAYS = 2      # today and yesterday: keep every backup
 TRACKER_DAILY_DAYS = 14   # past 14 days: keep the last backup of each day
+# Kept as PDF only: superseded Word copies of these are always deleted.
+PDF_ONLY = ('log_', 'story_', 'family evaluation_', 'same-name study_')
 DATE = re.compile(r'(20\d\d)-?(\d\d)-?(\d\d)(?:[-_](\d{4,6}))?([a-z])?(?![a-z])', re.IGNORECASE)
 
 
@@ -94,9 +98,13 @@ def tracker_keep(paths, good):
 def plan(folder):
     """Return (keep, delete) lists of file paths for one Superseded folder."""
     groups = {}
+    pdf_only_word = []
     for dirpath, _dirs, files in os.walk(folder):
         for f in files:
             if f.startswith('._') or f == '.DS_Store':
+                continue
+            if f.lower().endswith('.docx') and f.lower().startswith(PDF_ONLY):
+                pdf_only_word.append(os.path.join(dirpath, f))
                 continue
             groups.setdefault(group_key(f), []).append(os.path.join(dirpath, f))
     keep, delete = [], []
@@ -109,6 +117,7 @@ def plan(folder):
             kept = {good[-1] if good else paths[-1]}
         keep.extend(kept)
         delete.extend(p for p in paths if p not in kept)
+    delete.extend(pdf_only_word)
     return sorted(keep), sorted(delete)
 
 
