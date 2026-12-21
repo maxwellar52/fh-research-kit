@@ -107,6 +107,8 @@ Updates never touch your own `Genealogy` folder, because you copy `genealogy-sta
 5. Say "Upload the story" (or click **Upload Story**) to add it to FamilySearch Memories.
 6. Once the log and story are both in Memories, say "Add the final note" (or click **Upload Final Note**). This runs `upload-final-note`. Then the app's **Archive** button can move the finished person out of your Genealogy folder.
 
+**How Claude reads FamilySearch.** The app's Builder tab has a **FamilySearch reading** choice, saved in `_tools/fs_settings.json` and added to every research, rerun, evaluation and same-name study request. **Click** (the default) opens each attached source and reads it. **Data set** reads all of a person's sources at once from FamilySearch's own data service, inside the open page, with every person named in each record. Use Data set only if FamilySearch has told you reading this way is acceptable for you. Either way, nothing is written to FamilySearch except the Final Note.
+
 ## Privacy
 
 Your Genealogy folder holds details of real people, some of them living. Keep it out of this repository and out of any public place. Logs and stories for living people are marked "LIVING – ask Public or Private before uploading to Memories", and the upload skills ask you which to use.
