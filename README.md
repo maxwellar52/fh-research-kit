@@ -2,7 +2,7 @@
 
 Genealogy and family history research skills for Claude. They research one ancestor at a time on the FamilySearch website and other record sites, then produce:
 
-- a research log (Word and PDF) with cited sources, evidence ratings and suggested FamilySearch tree fixes
+- a research log (PDF) with cited sources, evidence ratings and suggested FamilySearch tree fixes
 - a readable life story of the ancestor, with numbered notes
 - a "People in this story" list, used to upload the story to FamilySearch Memories and tag everyone in it
 - optionally, the research log itself as a FamilySearch Memory, titled "Research Log" and the person's name
@@ -20,10 +20,10 @@ For every skill, script and setting, see the full guide: [How to Install and Run
 | Skill | What it does |
 |---|---|
 | `fh-research-sources` | Checks the FamilySearch relationship, reads attached sources and searches FamilySearch plus the sites you tick, by country. Saves the findings to the person's data file. |
-| `fh-build-log` | Builds the research log (.docx and .pdf) and updates the tracker spreadsheet. |
+| `fh-build-log` | Builds the research log (PDF) and updates the tracker spreadsheet. |
 | `fh-write-story` | Writes the ancestor's life story and the People list. |
-| `fh-family-evaluation` | Checks a couple and all their children in FamilySearch for wrong children, duplicates, grandchildren listed as children, mixed families and wrong sources, using the attached sources, the census child count and the GRO index. Builds a Family Evaluation (.docx and .pdf). |
-| `fh-same-name-study` | Tells apart people of the same name who are mixed together in FamilySearch (overlapping marriages, two fathers named, two households in one census). Compares them side by side, assigns every record and tree profile to the right person, and builds a Same-Name Study (.docx and .pdf). |
+| `fh-family-evaluation` | Checks a couple and all their children in FamilySearch for wrong children, duplicates, grandchildren listed as children, mixed families and wrong sources, using the attached sources, the census child count and the GRO index. Builds a Family Evaluation (PDF). |
+| `fh-same-name-study` | Tells apart people of the same name who are mixed together in FamilySearch (overlapping marriages, two fathers named, two households in one census). Compares them side by side, assigns every record and tree profile to the right person, and builds a Same-Name Study (PDF). |
 | `rerun-ancestor-log` | Re-checks FamilySearch after you've fixed the tree, then updates the log and story. |
 | `upload-story-memory` | Uploads a new story PDF to FamilySearch Memories and tags the people in it. |
 | `replace-story-memory` | Replaces a story that's already a Memory, keeping its tags. |
@@ -40,7 +40,7 @@ Countries offered in `fh-research-sources`: United States, England and Wales, Sc
 - The **Claude desktop app**, with **Claude Code** and **Claude in Chrome** connected. Everything runs in Claude Code (the Code tab), not in the Chat tab or on claude.ai. The research and Memories skills drive your own Chrome, so you must be signed in to FamilySearch there, and to any paid sites you want searched.
 - A free **FamilySearch** account.
 - **Python 3** with two packages: `pip3 install python-docx openpyxl`
-- **LibreOffice** or **Microsoft Word**, to turn the .docx files into PDFs.
+- **LibreOffice** or **Microsoft Word**, to turn the .docx files the scripts build into PDFs. Logs, stories, evaluations and studies are kept as PDF only (FamilySearch Memories takes the PDF), so the .docx is deleted once its PDF is made; everything can be rebuilt from the data files.
 
 ## Getting the kit
 
