@@ -545,9 +545,11 @@ def mark_upload(gen, pid, kind, action, out, date=None):
 
 
 def make_pdf(tools, docx, out):
+    """Make the PDF and delete the Word file (logs and stories are kept as PDF only). If the PDF
+    is not made, the Word file is kept so it can be saved as PDF by hand."""
     out.write("Making the PDF (Word or LibreOffice)…\n")
-    if not run_script(tools, "topdf.py", docx, out=out):
-        out.write("The PDF was not made. Open the .docx in Word and choose File › Save As › PDF.\n")
+    if not run_script(tools, "topdf.py", docx, "--pdf-only", out=out):
+        out.write("The PDF was not made, so the .docx is kept. Open it in Word and choose File › Save As › PDF.\n")
         return False
     return True
 
@@ -581,9 +583,10 @@ def job_build_log(gen, folder, data_path, out):
     if not D.get("file"):
         raise Stop("This data file has no \"file\" name for the log.")
     docx = folder / f"{D['file']}.docx"
+    pdf = docx.with_suffix(".pdf")
     with build_space(folder) as space:
         new = space / docx.name
-        out.write(f"Building {docx.name}…\n")
+        out.write(f"Building {pdf.name}…\n")
         ok = run_script(tools, "refill.py", data_path, new, out=out)
         fallback = tools / "base" / "Ancestor_Research_Log_FALLBACK.docx"
         if not ok and fallback.is_file():
@@ -593,11 +596,12 @@ def job_build_log(gen, folder, data_path, out):
             raise Stop("The log was not built (see the messages above). The current log is unchanged.")
         pdf_ok = make_pdf(tools, new, out)
         moved = put_in_place(folder, space, "Log_", (".docx", ".pdf"), out.write)
-    old_docx = next((t for t in moved if t.suffix == ".docx"), None)
-    update_tracker(gen, tools, D, out, Log_file=docx.name,
-                   Superseded_copy=f"Superseded/{old_docx.name}" if old_docx else None)
+    # the tracker names the PDF (logs are kept as PDF only); an older log may have only a .docx
+    old = next((t for t in moved if t.suffix == ".pdf"), None) or next((t for t in moved if t.suffix == ".docx"), None)
+    update_tracker(gen, tools, D, out, Log_file=pdf.name if pdf_ok else docx.name,
+                   Superseded_copy=f"Superseded/{old.name}" if old else None)
     mark_upload(gen, D.get("pid") or folder_pid(folder), "log", "rebuilt", out)
-    out.write(f"\n✓ Log built: {docx.name}" + ("" if pdf_ok else "  (no PDF)") + "\n")
+    out.write(f"\n✓ Log built: {pdf.name if pdf_ok else docx.name + '  (no PDF)'}\n")
 
 
 def job_write_story(gen, folder, data_path, out):
@@ -606,13 +610,13 @@ def job_write_story(gen, folder, data_path, out):
     S = D.get("story") or {}
     if not S.get("file"):
         raise Stop("This data file has no story yet. Ask Claude to write the story first.")
+    # the story copies the log's look; logs are kept as PDF only, so when there is no log .docx
+    # story.py builds one from the data file for its style and deletes it
     log_docx = folder / f"{D.get('file', '')}.docx"
-    if not log_docx.is_file():
-        raise Stop(f"The story uses the log for its style, and {log_docx.name} is not in the folder. Build the log first.")
     base = folder / S["file"]
     with build_space(folder) as space:
         new = space / base.name
-        out.write(f"Writing {base.name}.docx…\n")
+        out.write(f"Writing {base.name}.pdf…\n")
         if not run_script(tools, "story.py", log_docx, data_path, new, out=out):
             raise Stop("The story was not built (see the messages above). The current story is unchanged.")
         pdf_ok = make_pdf(tools, new.with_name(new.name + ".docx"), out)
@@ -627,8 +631,8 @@ def job_write_story(gen, folder, data_path, out):
 def job_evaluate(gen, folder, eval_path, stem, out):
     tools = tools_dir(gen)
     with build_space(folder) as space:
-        out.write(f"Building {stem}.docx…\n")
-        if not run_script(tools, "evaluate.py", eval_path, space / stem, "--pdf", out=out):
+        out.write(f"Building {stem}.pdf…\n")
+        if not run_script(tools, "evaluate.py", eval_path, space / stem, "--pdf-only", out=out):
             raise Stop("The evaluation was not built (see the messages above). The current evaluation is unchanged.")
         put_in_place(folder, space, "Family Evaluation_", (".docx", ".pdf", ".md"), out.write)
     mark_upload(gen, folder_pid(folder), "evaluation", "rebuilt", out)
@@ -639,8 +643,8 @@ def job_study(gen, folder, study_path, stem, out):
     """Build a Same-Name Study (evaluate.py builds it when the data file holds a "matrix")."""
     tools = tools_dir(gen)
     with build_space(folder) as space:
-        out.write(f"Building {stem}.docx…\n")
-        if not run_script(tools, "evaluate.py", study_path, space / stem, "--pdf", out=out):
+        out.write(f"Building {stem}.pdf…\n")
+        if not run_script(tools, "evaluate.py", study_path, space / stem, "--pdf-only", out=out):
             raise Stop("The study was not built (see the messages above). The current study is unchanged.")
         put_in_place(folder, space, "Same-Name Study_", (".docx", ".pdf", ".md"), out.write)
     out.write(f"\n✓ Same-Name Study built: {stem}\n")
@@ -648,7 +652,7 @@ def job_study(gen, folder, study_path, stem, out):
 
 def study_name(folder, S):
     """The file name of a Same-Name Study: the current one's, else from the data file's "file"."""
-    old = old_files(folder, "Same-Name Study_", (".docx",))
+    old = old_files(folder, "Same-Name Study_", (".pdf", ".docx"))
     if old:
         return old[0].stem
     return S.get("file") or "Same-Name Study_"
@@ -661,7 +665,7 @@ def job_tracker(gen, folder, data_path, out):
 
 
 def eval_name(folder, E):
-    old = old_files(folder, "Family Evaluation_", (".docx",))
+    old = old_files(folder, "Family Evaluation_", (".pdf", ".docx"))
     if old:
         return old[0].stem
     m = re.match(r"\s*(.+?)\s+(?:abt\s+)?\d{4}.*?\band\s+(.+?)\s+(?:abt\s+)?\d{4}.*?\bm\..*?(\d{4})",

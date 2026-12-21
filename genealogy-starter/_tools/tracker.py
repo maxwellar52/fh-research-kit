@@ -14,6 +14,8 @@ Older data files may still name the retired columns "Story (Y/N)", "Family Evalu
 
 The Name column holds the person's name without any married name in parentheses
 ("Ellen Brown", not "Ellen Brown (Taylor)"); a trailing "(…)" in tracker_entry's Name is dropped.
+"Log file" and "Superseded copy" name the log PDF (logs are kept as PDF only); a .docx name in an
+older data file is written as .pdf.
 Married names are not used anywhere: not in names, file names, headings or Memory titles."""
 import sys, json, openpyxl, copy, re
 
@@ -46,6 +48,10 @@ wb = openpyxl.load_workbook(sys.argv[1]); ws = wb['Tracker']
 e = json.load(open(sys.argv[2], encoding='utf-8'))['tracker_entry']
 for old in ('Story (Y/N)', 'Family Evaluation', 'Evaluation date'):   # retired columns
     e.pop(old, None)
+# logs are kept as PDF only: the file columns name the PDF, even if an older data file says .docx
+for k in ('Log file', 'Superseded copy'):
+    if isinstance(e.get(k), str) and e[k].lower().endswith('.docx'):
+        e[k] = e[k][:-5] + '.pdf'
 if e.get('Name'):
     e['Name'] = re.sub(r'\s*\([^)]*\)\s*$', '', str(e['Name'])).strip()
 head = [c.value for c in ws[1]]

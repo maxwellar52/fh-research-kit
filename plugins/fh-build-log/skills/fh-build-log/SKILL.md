@@ -1,6 +1,6 @@
 ---
 name: "fh-build-log"
-description: "Build or rebuild an ancestor's research log (Word and PDF) from their saved data JSON in Claude Code, update the tracker and supersede older versions. Use for \"build the log\"."
+description: "Build or rebuild an ancestor's research log (PDF) from their saved data JSON in Claude Code, update the tracker and supersede older versions. Use for \"build the log\"."
 ---
 
 # Family history: build the research log
@@ -26,7 +26,7 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
 
 1. Build with the scripts, running these from Genealogy/_tools (`<json>` is `../<person folder>/json_data/data_<Full Name>.json`, `<log>` is the file name without extension):
    - `python3 refill.py base/Ancestor_Research_Log_TEMPLATE.docx "<json>" "../<person folder>/<log>.docx"`
-   - `python3 topdf.py "../<person folder>/<log>.docx"`
+   - `python3 topdf.py "../<person folder>/<log>.docx" --pdf-only` (`--pdf-only` deletes the .docx once the PDF is made: logs, stories, evaluations and studies are kept as PDF only, and the Word file is rebuilt from the data file whenever it is needed)
    - `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"` Don't open the scripts to learn their options; these commands are complete.
    Don't make a Markdown (.md) copy unless the user asks for one (then run `python3 makemd.py "<json>" "../Claude outputs/<log>.md"`).
 2. Use portrait layout and these seven sections, in this order: Identification; Vital Events; Spouse(s); Child(ren); Sources; Research Notes; Tree Actions Suggested.
@@ -42,10 +42,10 @@ Run this in Claude Code, opened in the Genealogy folder. Use the scripts in _too
 
 ## Superseded and the tracker
 
-- Before replacing a log, story or People list, move the old .docx, .pdf or .xlsx into the person's folder's Superseded/ subfolder and add the date to its name, e.g. "Log_Ellen Brown, 1890–1987 (2026-11-16).docx". Use b, c, d for more versions on the same day.
+- Before replacing a log, story or People list, move the old .pdf (and any older .docx) or .xlsx into the person's folder's Superseded/ subfolder and add the date to its name, e.g. "Log_Ellen Brown, 1890–1987 (2026-11-16).pdf". Use b, c, d for more versions on the same day.
 - Update _AAResearch_Tracker.xlsx for every new or replaced log. There is only one tracker, in the root. If one is found in a subfolder, move it to that folder's Superseded/ and report it.
 - Upload columns: after tracker.py, run from Genealogy/_tools `python3 upload_status.py <PID> log rebuilt`. It sets "Log uploaded" to "No" if the log was never uploaded. If an older log is already a Memory, it keeps that upload date: once uploaded, a log is final and is never marked out of date. Never put "Log uploaded", "Story uploaded" or "Evaluation uploaded" in `tracker_entry`.
-- Columns: Folder (full path from Genealogy, e.g. Genealogy/Family Research Logs/Brown Family/Thomas Brown WXYZ-456); In my line? (Direct ancestor / Relative (relationship) / By marriage (relationship) / Not Related / Not checked (reason)); Story date (the date the current story was made, e.g. "3 Dec 2026"; empty if there is no story). The tracker has no Family Evaluation or Evaluation date columns: evaluations are found from their files, and only "Evaluation uploaded" is kept.
+- Columns: Log file (the log PDF, e.g. "Log_Ellen Brown, 1890–1987.pdf"); Superseded copy (the moved log PDF, e.g. "Superseded/Log_Ellen Brown, 1890–1987 (2026-11-16).pdf"); Folder (full path from Genealogy, e.g. Genealogy/Family Research Logs/Brown Family/Thomas Brown WXYZ-456); In my line? (Direct ancestor / Relative (relationship) / By marriage (relationship) / Not Related / Not checked (reason)); Story date (the date the current story was made, e.g. "3 Dec 2026"; empty if there is no story). The tracker has no Family Evaluation or Evaluation date columns: evaluations are found from their files, and only "Evaluation uploaded" is kept.
 
 ## Older files
 

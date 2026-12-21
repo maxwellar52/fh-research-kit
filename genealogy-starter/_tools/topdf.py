@@ -1,6 +1,11 @@
 """topdf.py — make a PDF next to each Word file.
 
-Usage:  python3 topdf.py "<file>.docx" ["<another>.docx" ...]
+Usage:  python3 topdf.py "<file>.docx" ["<another>.docx" ...] [--pdf-only]
+
+--pdf-only: once each PDF is made, delete its Word file, so only the PDF is kept. Logs, stories,
+Family Evaluations and Same-Name Studies are kept as PDF only (FamilySearch Memories takes the PDF);
+everything is rebuilt from the data files, so the Word file is only a step on the way. If a PDF is
+not made, its Word file is kept.
 
 On a Mac it uses Microsoft Word. Otherwise, or if Word fails, it uses LibreOffice
 (soffice, found on the PATH or in its usual install folder). If neither works it
@@ -77,14 +82,18 @@ def with_libreoffice(docx: Path) -> bool:
 def main() -> None:
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    pdf_only = "--pdf-only" in sys.argv[1:]
     failed = False
-    for arg in sys.argv[1:]:
+    for arg in [a for a in sys.argv[1:] if a != "--pdf-only"]:
         docx = Path(arg).expanduser().resolve()
         if not docx.is_file():
             print(f"NOT FOUND: {docx}"); failed = True; continue
         pdf = docx.with_suffix(".pdf")
         if with_word(docx, pdf) or with_libreoffice(docx):
             print("saved", pdf)
+            if pdf_only and pdf.is_file() and pdf.stat().st_size > 0:
+                docx.unlink()
+                print("removed", docx.name, "(PDF only)")
         else:
             print(f"PDF NOT MADE for {docx.name}: open it in Word and choose File › Save As › PDF."); failed = True
     sys.exit(1 if failed else 0)

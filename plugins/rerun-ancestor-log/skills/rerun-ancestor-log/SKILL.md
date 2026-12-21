@@ -68,12 +68,13 @@ Load `<person folder>/json_data/data_<Full Name>.json` directly from the Genealo
 ## 3. Supersede, rebuild, save
 
 1. List `<person folder>/Superseded/` and pick the next free suffix for today: `(YYYY-MM-DD)`, then `b`, `c`… Never overwrite.
-2. Move the current log and story .docx/.pdf (and the People list .xlsx, if it changes) into `<person folder>/Superseded/` with the suffixed names. Work on the files in place in the Genealogy folder; do not copy them anywhere else first.
+2. Move the current log and story .pdf (and any older .docx, and the People list .xlsx, if it changes) into `<person folder>/Superseded/` with the suffixed names. Work on the files in place in the Genealogy folder; do not copy them anywhere else first.
 3. Save the updated JSON to `<person folder>/json_data/data_<Full Name>.json`.
 4. Rebuild with the project scripts, run from `Genealogy/_tools` (`<person folder>` here is `../Family Research Logs/<Surname> Family/<Full Name> <PID>`; these commands are complete, so don't open the scripts):
    - `python3 refill.py base/Ancestor_Research_Log_TEMPLATE.docx "<json>" "<person folder>/<log>.docx"`
    - `python3 story.py "<person folder>/<log>.docx" "<json>" "<person folder>/<story>"` (only if a story exists)
-   - `python3 topdf.py "<person folder>/<log>.docx" "<person folder>/<story>.docx"` (leave out the story if there is none)
+   - `python3 topdf.py "<person folder>/<log>.docx" "<person folder>/<story>.docx" --pdf-only` (leave out the story if there is none; `--pdf-only` deletes each .docx once its PDF is made, since logs and stories are kept as PDF only)
+   - In `tracker_entry`, "Log file" is the log .pdf and "Superseded copy" the moved log .pdf.
    - `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"`
 5. Don't make Markdown (.md) copies unless the user asks for them.
 

@@ -75,14 +75,16 @@ Never add a married name in parentheses to any name. Every URL must be a full ht
 
 ### 6. Build
 
-1. If an earlier study is in the folder, first move its .docx and .pdf (and any .md) into the folder's `Superseded/` with the date added, for example "Same-Name Study_John Smith, Wigan 1840–1846 (2026-12-01).docx".
+1. If an earlier study is in the folder, first move its .pdf (and any older .docx or .md) into the folder's `Superseded/` with the date added, for example "Same-Name Study_John Smith, Wigan 1840–1846 (2026-12-01).pdf".
 2. From the target's folder, run (the command is complete):
 
 ```
-python3 ../../../_tools/evaluate.py "json_data/studydata_<Full Name>.json" "<file>" --pdf
+python3 ../../../_tools/evaluate.py "json_data/studydata_<Full Name>.json" "<file>" --pdf-only
 ```
 
-If it reports "PDF NOT MADE", run `python3 ../../../_tools/topdf.py "<file>.docx"`. Add `--md` only if the user asks for a Markdown copy.
+This writes the .pdf and deletes the .docx it was made from (studies are kept as PDF only).
+
+If it reports "PDF NOT MADE" (the .docx is then kept), run `python3 ../../../_tools/topdf.py "<file>.docx" --pdf-only`. Add `--md` only if the user asks for a Markdown copy.
 
 3. The study is not listed in the tracker (the app finds it from the "Same-Name Study_" file in the folder). Don't run tracker.py or upload_status.py for the study itself (step 7 does them for the log).
 
@@ -93,10 +95,10 @@ The target's research log carries a Same-Name Check warning (`same_name_check` i
 1. From `Genealogy/_tools`, run `python3 upload_status.py <PID> log show`. If it prints a date, the log is uploaded and final: leave the log and data file alone, and tell the user the log's warning still says "Consider a Same-Name Study" and will name the study at the next re-run.
 2. Otherwise, in `json_data/data_<Full Name>.json`, set `same_name_check.study` to the study's file name (no extension). If the data file has no `same_name_check` yet (an older log), add one: `checked` today and `signs` from the study's evidence (one short line each). Set `same_name_check.people` to the study's `people` (same keys and labels), and give every log source a 7th item: the key of the person the study assigns it to, or "?" if the study leaves it open. Change nothing else.
    Then, from `Genealogy/_tools`, run `python3 regroup_sources.py "<json>" --also "<studydata json>"` (dry run), then the same with `--apply`. It sorts the log's sources by person, renumbers them and changes every S reference in both files. If it says the study data changed, rebuild the study (step 6's build command, after moving the copy just built to `Superseded/` with the date added).
-3. Move the current log .docx and .pdf into the person's `Superseded/` with the date added (b, c … for more on the same day), then rebuild from `Genealogy/_tools`:
+3. Move the current log .pdf (and any older .docx) into the person's `Superseded/` with the date added (b, c … for more on the same day), then rebuild from `Genealogy/_tools`:
    - `python3 refill.py base/Ancestor_Research_Log_TEMPLATE.docx "<json>" "../<person folder>/<log>.docx"`
-   - `python3 topdf.py "../<person folder>/<log>.docx"`
-   - `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"` (set `tracker_entry` "Superseded copy" to the moved .docx first)
+   - `python3 topdf.py "../<person folder>/<log>.docx" --pdf-only`
+   - `python3 tracker.py ../_AAResearch_Tracker.xlsx "<json>"` (set `tracker_entry` "Log file" to the log .pdf and "Superseded copy" to the moved log .pdf first)
    - `python3 upload_status.py <PID> log rebuilt`
 4. Say in one line that the log's warning now names the study and its sources are grouped by person.
 

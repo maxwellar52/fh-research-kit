@@ -1,6 +1,8 @@
 """story.py — write the Ancestor Story (.docx; .md too with --md) from the "story" section of data_<Name>.json,
 using the person's research log .docx as the style base (same fonts, colours, margins, footer).
 Usage: python3 story.py log.docx data.json out_base [--md]   -> out_base.docx (and out_base.md with --md)
+Logs are kept as PDF only, so the log .docx is usually not there: then (or with "-" for log.docx) the
+log is built from the same data file with refill.py in a temporary folder, used for its style and deleted.
 Then make the PDF as for the logs:  soffice --headless --convert-to pdf out_base.docx
 
 JSON "story" keys: header_line, title_line ("Life of <Full Name>, <years>", no "The"), relationship (FamilySearch
@@ -11,12 +13,21 @@ Citation markers in paragraphs: {S12} = this log's source 12; {GWS:S8} or {C1} =
 Notes are numbered in order of first use; a source cited again reuses its number.
 """
 import sys, json, re, copy
+import os
 from docx import Document
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 
 base, data_path, out = sys.argv[1:4]
+if base == '-' or not os.path.isfile(base):
+    # no log .docx (logs are kept as PDF only): build one from the data file just for its style
+    import atexit, shutil, subprocess, tempfile
+    _tmp = tempfile.mkdtemp(prefix='story_style_')
+    atexit.register(shutil.rmtree, _tmp, True)
+    base = os.path.join(_tmp, 'log.docx')
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'refill.py'),
+                    data_path, base], check=True, stdout=subprocess.DEVNULL)
 want_md = '--md' in sys.argv[4:]   # a Markdown copy only when asked for
 D = json.load(open(data_path, encoding='utf-8'))
 S = D['story']

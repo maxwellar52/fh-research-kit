@@ -1,4 +1,5 @@
-"""evaluate.py — build a Family Evaluation (.docx, plus .pdf with --pdf and .md with --md)
+"""evaluate.py — build a Family Evaluation (.docx, plus .pdf with --pdf and .md with --md;
+--pdf-only makes the PDF and then deletes the .docx, keeping it only if no PDF is made)
 from evaldata_<Father>.json, using the Ancestor Research Log template's styles.
 
 Usage:  python3 evaluate.py evaldata.json "<out folder>/<file base name>" [--pdf] [--md]
@@ -45,7 +46,8 @@ GROUP_FILL = 'FFF2CC'   # heading row for one person's group in a table
 CELL_SZ = '19'  # half-points, as in the log tables
 
 data_path, out_base = sys.argv[1], sys.argv[2]
-want_pdf = '--pdf' in sys.argv
+pdf_only = '--pdf-only' in sys.argv   # make the PDF, then delete the .docx (kept if no PDF is made)
+want_pdf = '--pdf' in sys.argv or pdf_only
 want_md = '--md' in sys.argv     # a Markdown copy only when asked for
 D = json.load(open(data_path, encoding='utf-8'))
 STUDY = 'matrix' in D            # a Same-Name Study, not a Family Evaluation
@@ -301,3 +303,6 @@ end tell'''
             print('saved', out_pdf)
         except Exception as e2:
             print('PDF NOT MADE — open the .docx in Word and Save as PDF.', e, e2)
+    if pdf_only and out_pdf.is_file() and out_pdf.stat().st_size > 0:
+        out_docx.unlink()
+        print('removed', out_docx.name, '(PDF only)')
