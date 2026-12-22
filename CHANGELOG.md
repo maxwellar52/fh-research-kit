@@ -3,6 +3,11 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.16 (2026-12-21)
+
+- **Several Claude sessions can share the tracker safely.** Scripts that change `_AAResearch_Tracker.xlsx` now take turns. These are `tracker.py`, `upload_status.py`, and `replace_pid.py` and `organize_folders.py` with `--apply`. Each one holds a lock (a hidden `.lock__AAResearch_Tracker.xlsx` beside the tracker) from reading the tracker until it has saved it, and the others wait. Without the lock, two scripts saving at the same moment could lose a change or even leave the tracker unreadable. A lock left behind by a script that crashed is cleared by itself.
+- **New script:** `tracker_lock.py`. The app build includes it.
+
 ## v1.15 (2026-12-21)
 
 - **FH Research Builder on Windows opens Claude for you.** Clicking a request opens a new Claude session with your Genealogy folder and the request filled in. Confirm the folder, then press Enter to send it. If the request is too long for a Windows link, the app asks you to paste it instead. The Mac app works as before.
