@@ -105,7 +105,19 @@ def show_status(pid, kind, tracker=TRACKER):
     raise SystemExit(f"No tracker row with PID {pid}.")
 
 
+try:
+    from tracker_lock import tracker_lock   # take turns with other scripts saving the tracker
+except ImportError:                          # an older copy of _tools without it
+    import contextlib
+    tracker_lock = lambda path: contextlib.nullcontext()
+
+
 def set_status(pid, kind, action, date=None, tracker=TRACKER):
+    with tracker_lock(tracker):               # held from reading the tracker until it is saved
+        return _set_status(pid, kind, action, date, tracker)
+
+
+def _set_status(pid, kind, action, date, tracker):
     import openpyxl
     col = COLUMNS[kind.lower()]
     wb = openpyxl.load_workbook(tracker)

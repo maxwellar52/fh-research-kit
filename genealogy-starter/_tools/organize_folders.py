@@ -19,7 +19,7 @@ What --apply does:
 It stops before doing anything if a Word or Excel file in the folder is open (a "~$" lock file).
 Running it again is safe: anything already moved is skipped.
 """
-import argparse, datetime, json, os, re, shutil, sys, zipfile
+import argparse, contextlib, datetime, json, os, re, shutil, sys, zipfile
 
 
 def save_safely(wb, path):
@@ -82,6 +82,16 @@ def main():
     tracker = os.path.join(root, "_AAResearch_Tracker.xlsx")
     if not (os.path.isdir(os.path.join(root, "_tools")) and os.path.isfile(tracker)):
         sys.exit(f"Stopped: {root} has no _tools folder or _AAResearch_Tracker.xlsx, so it doesn't look like the Genealogy folder.")
+    try:
+        from tracker_lock import tracker_lock   # take turns with other scripts saving the tracker
+    except ImportError:                          # an older copy of _tools without it
+        tracker_lock = lambda path: contextlib.nullcontext()
+    # with --apply, hold the lock from reading the tracker until it is saved
+    with (tracker_lock(tracker) if a.apply else contextlib.nullcontext()):
+        organize(a, root, tracker)
+
+
+def organize(a, root, tracker):
     dest = os.path.join(root, DEST_NAME)
 
     # open Word/Excel files leave "~$" lock files; moving or saving under them can lose work

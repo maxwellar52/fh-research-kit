@@ -23,7 +23,7 @@ from pathlib import Path
 APP = "FH Research Builder"
 TOOLS = Path(__file__).resolve().parent
 OUT = TOOLS.parent / "! Application Builder"
-SCRIPTS = ["refill.py", "story.py", "evaluate.py", "tracker.py", "topdf.py", "upload_status.py",
+SCRIPTS = ["refill.py", "story.py", "evaluate.py", "tracker.py", "tracker_lock.py", "topdf.py", "upload_status.py",
            "cleanup_superseded.py"]
 TEMPLATE = TOOLS / "base" / "Ancestor_Research_Log_TEMPLATE.docx"
 ICONS = TOOLS / "icons"   # made by make_icon.py: .icns for the Mac, .ico for Windows, .png for the window

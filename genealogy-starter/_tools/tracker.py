@@ -44,32 +44,38 @@ def save_safely(wb, path):
     finally:
         if tmp.exists():
             tmp.unlink()
-wb = openpyxl.load_workbook(sys.argv[1]); ws = wb['Tracker']
-e = json.load(open(sys.argv[2], encoding='utf-8'))['tracker_entry']
-for old in ('Story (Y/N)', 'Family Evaluation', 'Evaluation date'):   # retired columns
-    e.pop(old, None)
-# logs are kept as PDF only: the file columns name the PDF, even if an older data file says .docx
-for k in ('Log file', 'Superseded copy'):
-    if isinstance(e.get(k), str) and e[k].lower().endswith('.docx'):
-        e[k] = e[k][:-5] + '.pdf'
-if e.get('Name'):
-    e['Name'] = re.sub(r'\s*\([^)]*\)\s*$', '', str(e['Name'])).strip()
-head = [c.value for c in ws[1]]
-for h in e:
-    if h not in head:
-        last = ws.cell(1, len(head))
-        c = ws.cell(1, len(head) + 1, h); c._style = copy.copy(last._style)
-        ws.cell(2, c.column)._style = copy.copy(ws.cell(2, last.column)._style)
-        ws.column_dimensions[c.column_letter].width = ws.column_dimensions[last.column_letter].width or 30
-        head.append(h)
-row = next((r for r in range(2, ws.max_row + 1) if ws.cell(r, 2).value == e['PID']), None)
-new = row is None
-if new:
-    row = ws.max_row + 1
-for ci, h in enumerate(head, 1):
-    if not new and h not in e:
-        continue
-    c = ws.cell(row, ci, e.get(h, ''))
-    if row > 2:
-        c._style = copy.copy(ws.cell(2, ci)._style)
-save_safely(wb, sys.argv[1]); print('tracker row', row, '(new)' if new else '(updated)')
+try:
+    from tracker_lock import tracker_lock   # take turns with other scripts saving the tracker
+except ImportError:                          # an older copy of _tools without it
+    import contextlib
+    tracker_lock = lambda path: contextlib.nullcontext()
+with tracker_lock(sys.argv[1]):   # held from reading the tracker until it is saved
+    wb = openpyxl.load_workbook(sys.argv[1]); ws = wb['Tracker']
+    e = json.load(open(sys.argv[2], encoding='utf-8'))['tracker_entry']
+    for old in ('Story (Y/N)', 'Family Evaluation', 'Evaluation date'):   # retired columns
+        e.pop(old, None)
+    # logs are kept as PDF only: the file columns name the PDF, even if an older data file says .docx
+    for k in ('Log file', 'Superseded copy'):
+        if isinstance(e.get(k), str) and e[k].lower().endswith('.docx'):
+            e[k] = e[k][:-5] + '.pdf'
+    if e.get('Name'):
+        e['Name'] = re.sub(r'\s*\([^)]*\)\s*$', '', str(e['Name'])).strip()
+    head = [c.value for c in ws[1]]
+    for h in e:
+        if h not in head:
+            last = ws.cell(1, len(head))
+            c = ws.cell(1, len(head) + 1, h); c._style = copy.copy(last._style)
+            ws.cell(2, c.column)._style = copy.copy(ws.cell(2, last.column)._style)
+            ws.column_dimensions[c.column_letter].width = ws.column_dimensions[last.column_letter].width or 30
+            head.append(h)
+    row = next((r for r in range(2, ws.max_row + 1) if ws.cell(r, 2).value == e['PID']), None)
+    new = row is None
+    if new:
+        row = ws.max_row + 1
+    for ci, h in enumerate(head, 1):
+        if not new and h not in e:
+            continue
+        c = ws.cell(row, ci, e.get(h, ''))
+        if row > 2:
+            c._style = copy.copy(ws.cell(2, ci)._style)
+    save_safely(wb, sys.argv[1]); print('tracker row', row, '(new)' if new else '(updated)')

@@ -157,7 +157,21 @@ def date_tag():
     return datetime.date.today().isoformat()
 
 
+try:
+    from tracker_lock import tracker_lock   # take turns with other scripts saving the tracker
+except ImportError:                          # an older copy of _tools without it
+    import contextlib
+    tracker_lock = lambda path: contextlib.nullcontext()
+
+
 def fix_tracker(old, new, apply):
+    if not apply:                             # a dry run only reads
+        return _fix_tracker(old, new, apply)
+    with tracker_lock(TRACKER):               # held from reading the tracker until it is saved
+        return _fix_tracker(old, new, apply)
+
+
+def _fix_tracker(old, new, apply):
     wb = openpyxl.load_workbook(TRACKER)
     ws = wb["Tracker"]
     head = [c.value for c in ws[1]]
