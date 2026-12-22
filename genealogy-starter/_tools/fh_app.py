@@ -400,6 +400,24 @@ def claude_link(folder, request):
     return (full, True) if len(full) <= MAX_LINK else (base, False)
 
 
+def with_folder(folder, request):
+    """The request with the Genealogy folder's full path added (Windows). Claude can open the new session
+    without the folder, so the request itself says where the folder is (the drive letter can change)."""
+    return f"{request}\n\nGenealogy folder on this computer: {folder} (work there, and read its CLAUDE.md first)"
+
+
+def link_folder(folder):
+    """The folder as written in the next claude_link: with a \\ at the end every other time. When a link names
+    exactly the folder Claude already has selected, Claude for Windows starts the session with no folder
+    (github.com/anthropics/claude-code/issues/92210), so two links in a row must not be spelled the same."""
+    slash = not load_settings().get("link_slash", False)
+    save_settings(link_slash=slash)
+    plain = str(folder).rstrip("\\")
+    if plain.endswith(":"):                    # the top of a drive: "E:" alone would mean something else
+        return plain + ("/" if slash else "\\")
+    return plain + ("\\" if slash else "")
+
+
 def send_to_claude():
     """Send what is on the clipboard to a new chat in the Claude desktop app: bring Claude to the
     front, open a new chat, paste and press Return (Mac only; Windows uses claude_link).
@@ -2399,6 +2417,8 @@ class App(tk.Tk):
     def send_request(self, request):
         """Send a request to a new chat in Claude, or copy it for pasting if the app can't send it.
         On Windows, open a new Claude session in the Genealogy folder with the request typed in."""
+        if os.name == "nt" and self.gen:
+            request = with_folder(self.gen, request)
         self.clipboard_clear()
         self.clipboard_append(request)
         self.update()                         # keep the copy on the clipboard
@@ -2416,7 +2436,7 @@ class App(tk.Tk):
                                      f"Or, for now, open Claude, start a new chat, paste ({paste}) and press Return.")
             return
         if os.name == "nt" and self.gen:
-            link, typed_in = claude_link(self.gen, request)
+            link, typed_in = claude_link(link_folder(self.gen), request)
             try:
                 os.startfile(link)
             except OSError as e:
