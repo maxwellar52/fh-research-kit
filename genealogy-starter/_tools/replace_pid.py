@@ -62,7 +62,8 @@ HISTORY = re.compile(r"merge|deleted by", re.I)
 def args():
     a = sys.argv[1:]
     apply = "--apply" in a
-    date = datetime.date.today().strftime("%-d %b %Y")
+    today = datetime.date.today()
+    date = f"{today.day} {today:%b %Y}"   # no %-d: Windows does not accept it
     if "--date" in a:
         i = a.index("--date"); date = a[i + 1]; del a[i:i + 2]
     a = [x for x in a if x != "--apply"]

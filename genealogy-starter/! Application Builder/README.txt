@@ -26,11 +26,13 @@ The window has four tabs at the top, and a Tools button after them.
 
 Builder: pick a person in the list on the left.
   - Research in Claude: type a name and PID under the list and click it. Tick the countries
-    the person lived in (and untick any sites you don't want), then click Start. The app opens
-    a new chat in the Claude desktop app and sends the request. On a Mac, the first time, the
+    the person lived in (and untick any sites you don't want), then click Start.
+    On Windows, the app opens a new session in the Claude desktop app with your Genealogy
+    folder and the request filled in: confirm the folder, then press Enter to send it.
+    On a Mac, the app opens a new chat and sends the request. The first time, the
     app opens System Settings > Privacy & Security > Accessibility: turn on FH Research
-    Builder, then quit and reopen the app. If it can't send, it copies the request for you
-    to paste.
+    Builder, then quit and reopen the app. If Claude can't be opened this way, the app copies
+    the request for you to paste.
   - Ask Claude to: Rerun Research, Write Story, Evaluate Family, Same-Name Study, Upload Log
     and Upload Story send a request about the chosen person to Claude, which does the work.
     Evaluate Family shows only when the person's research lists children, and Same-Name

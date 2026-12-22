@@ -23,6 +23,7 @@ import sys
 import tempfile
 import threading
 import traceback
+import urllib.parse
 import webbrowser
 from pathlib import Path
 import tkinter as tk
@@ -388,9 +389,21 @@ def open_mac_settings(page):
     subprocess.run(["open", MAC_SETTINGS + page], capture_output=True)
 
 
+MAX_LINK = 2000   # Windows can cut off or refuse longer links
+
+
+def claude_link(folder, request):
+    """The link that opens a new Claude Code session in this folder with the request typed in. A request too
+    long for a Windows link is left out (it is on the clipboard). Returns (link, True if the request is in it)."""
+    base = "claude://code/new?folder=" + urllib.parse.quote(str(folder), safe="")
+    full = base + "&q=" + urllib.parse.quote(request, safe="")
+    return (full, True) if len(full) <= MAX_LINK else (base, False)
+
+
 def send_to_claude():
     """Send what is on the clipboard to a new chat in the Claude desktop app: bring Claude to the
-    front, open a new chat, paste and press Return. Returns (sent, problem): problem is
+    front, open a new chat, paste and press Return (Mac only; Windows uses claude_link).
+    Returns (sent, problem): problem is
     "Accessibility" or "Automation" when a Mac permission is missing, else a short error or ""."""
     try:
         if sys.platform == "darwin":
@@ -425,15 +438,6 @@ def send_to_claude():
             if "-1719" in err or "-25211" in err or "assistive" in err.lower() or "not allowed to send keystrokes" in err:
                 return False, "Accessibility"
             return False, err.split("execution error:")[-1].strip() or "unknown error"
-        if os.name == "nt":
-            ps = ("$w = New-Object -ComObject WScript.Shell; "
-                  "if (-not $w.AppActivate('Claude')) { Start-Process 'claude://'; Start-Sleep -Seconds 4; "
-                  "if (-not $w.AppActivate('Claude')) { exit 1 } }; "
-                  "Start-Sleep -Milliseconds 1500; $w.SendKeys('^n'); Start-Sleep -Milliseconds 1500; "
-                  "$w.SendKeys('^v'); Start-Sleep -Milliseconds 500; $w.SendKeys('~')")
-            r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=30,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            return r.returncode == 0, ("" if r.returncode == 0 else "Claude did not come to the front.")
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
     return False, "unknown error"
@@ -516,8 +520,11 @@ def update_tracker(gen, tools, data, out, **changes):
         return False
     try:  # keep the Superseded copy already in the tracker unless this build moved a newer one
         import openpyxl
-        ws = openpyxl.load_workbook(tracker, read_only=True)["Tracker"]
-        rows = ws.iter_rows(values_only=True)
+        wb = openpyxl.load_workbook(tracker, read_only=True)
+        try:   # read every row, then close: a read-only workbook keeps the file open, and on Windows tracker.py can't save over an open file
+            rows = iter(list(wb["Tracker"].iter_rows(values_only=True)))
+        finally:
+            wb.close()
         head = list(next(rows))
         for r in rows:
             if r[head.index("PID")] == entry.get("PID") and r[head.index("Superseded copy")]:
@@ -1903,8 +1910,11 @@ class App(tk.Tk):
         if tracker and tracker.is_file():
             try:
                 import openpyxl
-                ws = openpyxl.load_workbook(tracker, read_only=True)["Tracker"]
-                it = ws.iter_rows(values_only=True)
+                wb = openpyxl.load_workbook(tracker, read_only=True)
+                try:   # read every row, then close, so the tracker is not left open (Windows can't save over an open file)
+                    it = iter(list(wb["Tracker"].iter_rows(values_only=True)))
+                finally:
+                    wb.close()
                 head = [str(h or "") for h in next(it)]
                 col = lambda r, h: r[head.index(h)] if h in head and head.index(h) < len(r) else None
                 for r in it:
@@ -2387,7 +2397,8 @@ class App(tk.Tk):
         self.send_request(request)
 
     def send_request(self, request):
-        """Send a request to a new chat in Claude, or copy it for pasting if the app can't send it."""
+        """Send a request to a new chat in Claude, or copy it for pasting if the app can't send it.
+        On Windows, open a new Claude session in the Genealogy folder with the request typed in."""
         self.clipboard_clear()
         self.clipboard_append(request)
         self.update()                         # keep the copy on the clipboard
@@ -2404,9 +2415,24 @@ class App(tk.Tk):
                                      "and click Research in Claude.\n\n"
                                      f"Or, for now, open Claude, start a new chat, paste ({paste}) and press Return.")
             return
-        self.status_var.set("Sending to Claude…")
-        self.update()
-        sent, problem = send_to_claude()
+        if os.name == "nt" and self.gen:
+            link, typed_in = claude_link(self.gen, request)
+            try:
+                os.startfile(link)
+            except OSError as e:
+                sent, problem = False, str(e)
+            else:
+                todo = ("confirm the Genealogy folder, " + ("" if typed_in else f"paste the request ({paste}), ")
+                        + "then press Enter")
+                self.status_var.set(f"In Claude, {todo}.")
+                self.say(f"Opened in Claude: {request}\nIn Claude, {todo}: the request is not sent until you do.\n"
+                         "Claude in Chrome must be connected. Claude saves the data file and builds the files; "
+                         "the list updates when you come back to this window.\n")
+                return
+        else:
+            self.status_var.set("Sending to Claude…")
+            self.update()
+            sent, problem = send_to_claude()
         if sent:
             self.status_var.set(f"Sent to Claude:  {request}")
             self.say(f"Sent to Claude: {request}\nClaude in Chrome must be connected. Claude saves the data "
@@ -2427,7 +2453,9 @@ class App(tk.Tk):
         messagebox.showinfo(APP, f"Couldn't send it to Claude directly, so it's copied:  {request}\n\n"
                                  + ("Claude is opening. " if opened else
                                     "Open Claude (the app, or claude.ai in Chrome). ")
-                                 + f"Start a new chat, paste ({paste}) and press Return.\n"
+                                 + (f"Start a new Code session, choose the folder {self.gen}, " if os.name == "nt"
+                                    else "Start a new chat, ")
+                                 + f"paste ({paste}) and press Return.\n"
                                  "Claude in Chrome must be connected for the research.\n\n"
                                  "When Claude has finished, come back here: the list updates by itself."
                                  + extra)
