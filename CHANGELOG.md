@@ -3,6 +3,13 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.15 (2026-12-21)
+
+- **FH Research Builder on Windows opens Claude for you.** Clicking a request opens a new Claude session with your Genealogy folder and the request filled in. Confirm the folder, then press Enter to send it. If the request is too long for a Windows link, the app asks you to paste it instead. The Mac app works as before.
+- **Fixed on Windows: the tracker could be left open.** The app now closes the tracker after reading it, so `tracker.py` can save changes.
+- **Fixed on Windows: `replace_pid.py`** no longer uses a date format that Windows doesn't accept.
+- **The app's README.txt** explains the new steps on Windows.
+
 ## v1.14 (2026-12-21)
 
 - **Cleanup always deletes superseded Word copies of reports.** Logs, stories, Family Evaluations and Same-Name Studies are kept as PDF only, so `cleanup_superseded.py` (and the app's Cleanup Dry Run and Cleanup Final) now always deletes a superseded Word copy of one of them ("Log_", "Story_", "Family Evaluation_" or "Same-Name Study_" ... .docx). Their PDF copies are kept as before, the latest of each.
