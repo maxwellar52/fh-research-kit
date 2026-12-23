@@ -27,8 +27,13 @@ The window has four tabs at the top, and a Tools button after them.
 Builder: pick a person in the list on the left.
   - Research in Claude: type a name and PID under the list and click it. Tick the countries
     the person lived in (and untick any sites you don't want), then click Start.
-    On Windows, the app opens a new session in the Claude desktop app with your Genealogy
-    folder and the request filled in: confirm the folder, then press Enter to send it.
+    On Windows, the app opens a new session in the Claude desktop app and sends the request.
+    Don't click or type for a few seconds while it does. The first time on a computer (or when
+    the drive letter changes), confirm the Genealogy folder in Claude and press Enter yourself.
+    Claude keeps using the folder you used last: if you work in another folder in Claude,
+    choose the Genealogy folder there again before you go back to the app.
+    The request ends with the full path of your Genealogy folder (such as E:\Genealogy), so
+    Claude can find it even if the session opens without the folder.
     On a Mac, the app opens a new chat and sends the request. The first time, the
     app opens System Settings > Privacy & Security > Accessibility: turn on FH Research
     Builder, then quit and reopen the app. If Claude can't be opened this way, the app copies

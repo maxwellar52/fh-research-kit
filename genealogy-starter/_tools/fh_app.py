@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import traceback
 import urllib.parse
 import webbrowser
@@ -394,15 +395,98 @@ MAX_LINK = 2000   # Windows can cut off or refuse longer links
 
 def claude_link(folder, request):
     """The link that opens a new Claude Code session in this folder with the request typed in. A request too
-    long for a Windows link is left out (it is on the clipboard). Returns (link, True if the request is in it)."""
-    base = "claude://code/new?folder=" + urllib.parse.quote(str(folder), safe="")
-    full = base + "&q=" + urllib.parse.quote(request, safe="")
+    long for a Windows link is left out (it is on the clipboard). Returns (link, True if the request is in it).
+    With folder=None the session keeps the folder Claude used last, and Claude doesn't ask to confirm it."""
+    base = "claude://code/new"
+    if folder is not None:
+        base += "?folder=" + urllib.parse.quote(str(folder), safe="")
+    full = base + ("&" if folder is not None else "?") + "q=" + urllib.parse.quote(request, safe="")
     return (full, True) if len(full) <= MAX_LINK else (base, False)
+
+
+def with_folder(folder, request):
+    """The request with the Genealogy folder's full path added (Windows). Claude can open the new session
+    without the folder, so the request itself says where the folder is (the drive letter can change)."""
+    return f"{request}\n\nGenealogy folder on this computer: {folder} (work there, and read its CLAUDE.md first)"
+
+
+def link_folder(folder):
+    """The folder as written in the next claude_link: with a \\ at the end every other time. When a link names
+    exactly the folder Claude already has selected, Claude for Windows starts the session with no folder
+    (github.com/anthropics/claude-code/issues/92210), so two links in a row must not be spelled the same."""
+    slash = not load_settings().get("link_slash", False)
+    save_settings(link_slash=slash)
+    plain = str(folder).rstrip("\\")
+    if plain.endswith(":"):                    # the top of a drive: "E:" alone would mean something else
+        return plain + ("/" if slash else "\\")
+    return plain + ("\\" if slash else "")
+
+
+def win_claude_in_front():
+    """True if the window in front belongs to the Claude desktop app (Windows)."""
+    import ctypes
+    from ctypes import wintypes
+    user, kernel = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    user.GetForegroundWindow.restype = wintypes.HWND
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                                                  ctypes.POINTER(wintypes.DWORD)]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    pid = wintypes.DWORD()
+    user.GetWindowThreadProcessId(user.GetForegroundWindow(), ctypes.byref(pid))
+    proc = kernel.OpenProcess(0x1000, False, pid.value)      # PROCESS_QUERY_LIMITED_INFORMATION
+    if not proc:
+        return False
+    try:
+        name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+        ok = kernel.QueryFullProcessImageNameW(proc, 0, name, ctypes.byref(size))
+        return bool(ok) and name.value.lower().endswith("\\claude.exe")
+    finally:
+        kernel.CloseHandle(proc)
+
+
+def win_press(*keys):
+    """Press these keys together (Windows virtual-key codes)."""
+    import ctypes
+    from ctypes import wintypes
+    key = ctypes.WinDLL("user32").keybd_event
+    key.argtypes = [wintypes.BYTE, wintypes.BYTE, wintypes.DWORD, ctypes.c_size_t]
+    for k in keys:
+        key(k, 0, 0, 0)
+    for k in reversed(keys):
+        key(k, 0, 2, 0)                        # 2: key up
+
+
+def win_send(link, typed_in):
+    """Open the link in Claude, then press Enter there (after pasting the request if the link has no room for
+    it). Keys are pressed only while Claude is in front. Returns (sent, problem)."""
+    try:
+        os.startfile(link)
+        start = time.monotonic()
+        while not win_claude_in_front():
+            if time.monotonic() - start > 30:
+                return False, "Claude did not come to the front."
+            time.sleep(0.25)
+        # wait for the new session's page; longer when Claude itself had to start
+        time.sleep(3 if time.monotonic() - start < 3 else 8)
+        if not typed_in:
+            if not win_claude_in_front():
+                return False, "Claude lost the front before pasting."
+            win_press(0x11, 0x56)              # Ctrl+V
+            time.sleep(1)
+        if not win_claude_in_front():
+            return False, "Claude lost the front before sending."
+        win_press(0x0D)                        # Enter
+        return True, ""
+    except (OSError, AttributeError) as e:
+        return False, str(e)
 
 
 def send_to_claude():
     """Send what is on the clipboard to a new chat in the Claude desktop app: bring Claude to the
-    front, open a new chat, paste and press Return (Mac only; Windows uses claude_link).
+    front, open a new chat, paste and press Return (Mac only; Windows uses win_send).
     Returns (sent, problem): problem is
     "Accessibility" or "Automation" when a Mac permission is missing, else a short error or ""."""
     try:
@@ -2398,7 +2482,11 @@ class App(tk.Tk):
 
     def send_request(self, request):
         """Send a request to a new chat in Claude, or copy it for pasting if the app can't send it.
-        On Windows, open a new Claude session in the Genealogy folder with the request typed in."""
+        On Windows, open a new Claude session with the request typed in and press Enter. The first time on a
+        computer (or when the drive letter changes) the link names the Genealogy folder, and Claude asks to
+        confirm it. After that Claude keeps the folder, so the link leaves it out and nothing is asked."""
+        if os.name == "nt" and self.gen:
+            request = with_folder(self.gen, request)
         self.clipboard_clear()
         self.clipboard_append(request)
         self.update()                         # keep the copy on the clipboard
@@ -2416,19 +2504,26 @@ class App(tk.Tk):
                                      f"Or, for now, open Claude, start a new chat, paste ({paste}) and press Return.")
             return
         if os.name == "nt" and self.gen:
-            link, typed_in = claude_link(self.gen, request)
-            try:
-                os.startfile(link)
-            except OSError as e:
-                sent, problem = False, str(e)
+            if load_settings().get("claude_folder") == str(self.gen):
+                self.status_var.set("Sending to Claude… (don't click or type for a few seconds)")
+                self.update()
+                sent, problem = win_send(*claude_link(None, request))
             else:
-                todo = ("confirm the Genealogy folder, " + ("" if typed_in else f"paste the request ({paste}), ")
-                        + "then press Enter")
-                self.status_var.set(f"In Claude, {todo}.")
-                self.say(f"Opened in Claude: {request}\nIn Claude, {todo}: the request is not sent until you do.\n"
-                         "Claude in Chrome must be connected. Claude saves the data file and builds the files; "
-                         "the list updates when you come back to this window.\n")
-                return
+                link, typed_in = claude_link(link_folder(self.gen), request)
+                try:
+                    os.startfile(link)
+                except OSError as e:
+                    sent, problem = False, str(e)
+                else:
+                    save_settings(claude_folder=str(self.gen))
+                    todo = ("confirm the Genealogy folder, " + ("" if typed_in else f"paste the request ({paste}), ")
+                            + "then press Enter")
+                    self.status_var.set(f"In Claude, {todo}. You only do this once on this computer.")
+                    self.say(f"Opened in Claude: {request}\nIn Claude, {todo}: the request is not sent until you do. "
+                             "You only do this once on this computer; after that requests are sent for you.\n"
+                             "Claude in Chrome must be connected. Claude saves the data file and builds the files; "
+                             "the list updates when you come back to this window.\n")
+                    return
         else:
             self.status_var.set("Sending to Claude…")
             self.update()
@@ -2449,6 +2544,10 @@ class App(tk.Tk):
                      + " Then quit this app, open it again and try once more.")
         else:
             extra = f"\n\n(Reason: {problem})" if problem else ""
+        if os.name == "nt" and problem.startswith("Claude lost the front"):
+            messagebox.showinfo(APP, "The request is in Claude but was not sent, because another window came to "
+                                     f"the front.\n\nIn Claude, press Enter. If the box is empty, paste ({paste}) first.")
+            return
         opened = open_claude()
         messagebox.showinfo(APP, f"Couldn't send it to Claude directly, so it's copied:  {request}\n\n"
                                  + ("Claude is opening. " if opened else
