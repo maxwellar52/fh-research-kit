@@ -91,11 +91,33 @@ def bold(rpr):
     return b
 
 
+def study_there(study):
+    """False when the study named in the data file is no longer in the person's folder (it was deleted once
+    the mix-up was resolved), so the log doesn't point to a file that isn't there."""
+    import unicodedata
+    from pathlib import Path
+    jd = Path(data_path).resolve().parent
+    if jd.name != 'json_data':     # not a data file in a person's folder: nothing to check against
+        return True
+    nfc = lambda s: unicodedata.normalize('NFC', s)
+    return any(nfc(f.stem) == nfc(study) for f in jd.parent.iterdir() if f.suffix.lower() in ('.pdf', '.docx'))
+
+
+def study_deleted():
+    """True when a study was made and has since been moved to the person's Superseded folder, so the log
+    doesn't ask for a new one."""
+    from pathlib import Path
+    jd = Path(data_path).resolve().parent
+    return jd.name == 'json_data' and any((jd.parent / 'Superseded').glob('Same-Name Study_*'))
+
+
 def same_name_check(after, chk):
     """The Same-Name Check, straight after the summary: signs that another person of the same name
     is mixed in (a shaded box), or one plain line when none were found. chk = {"checked": date,
     "signs": [str, ...], "study": "Same-Name Study_..." (once a study exists)}."""
     signs, study = chk.get('signs') or [], chk.get('study')
+    if study and not study_there(study):
+        study = None
     when = f" (checked {chk['checked']})" if chk.get('checked') else ''
     if not signs:
         lines = [('Same-Name Check: ', f'no signs of another person of the same name{when}.')]
@@ -109,6 +131,8 @@ def same_name_check(after, chk):
             lines.append(('People of this name, as grouped in the Sources table: ',
                           '; '.join(f'{k} – {v}' for k, v in chk['people']) + '.'))
         lines.append(('', f'See {study} in this folder.' if study else
+                      'A Same-Name Study has already been made; the Tree Actions say what is left to fix.'
+                      if study_deleted() else
                       'Consider a Same-Name Study (the app\'s Same-Name Study button).'))
     rpr = first_rpr(after)
     for bold_part, text in lines:

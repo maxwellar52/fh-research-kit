@@ -53,6 +53,17 @@ Builder: pick a person in the list on the left.
     reads all of them at once from FamilySearch's own data service, inside the open page;
     use it only if FamilySearch has told you reading this way is acceptable for you. The
     choice is saved in _tools/fs_settings.json, so a USB copy uses it too.
+  - Files in this folder: double-click a file to open it. Right-click it (or Control-click on
+    a Mac) and choose Delete to take it out of the folder. The app asks first, then moves the
+    file to the person's Superseded folder, so you can get it back.
+    Delete is only for work in progress: it is greyed out, with the reason, once a story has
+    been written for the person or the file is uploaded to FamilySearch.
+  - Delete a person: right-click (or Control-click on a Mac) someone in the people list and
+    choose Delete Person. It works only for people in "XXNot in my line", such as research
+    done for someone else. The app asks first, then moves their whole folder to the Trash
+    (Recycle Bin on Windows) and takes their row out of the tracker. Anything already uploaded
+    to FamilySearch stays there. It works only on the computer with the main Genealogy folder;
+    delete the person's folder from a USB copy too, or it could come back from there.
   - Archive (top right): appears when a person's log and story are both uploaded and their
     Final Note is added, or for anyone in "XXNot in my line". It moves their folder to
     "Genealogy Archive/Family Research Logs" beside the Genealogy folder, so it isn't copied

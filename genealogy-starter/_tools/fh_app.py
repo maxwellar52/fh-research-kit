@@ -36,6 +36,7 @@ SETTINGS = Path.home() / ".fh_research_builder.json"
 FROZEN = getattr(sys, "frozen", False)
 BUNDLED_TOOLS = Path(sys._MEIPASS) / "tools" if FROZEN else Path(__file__).resolve().parent
 TRACKER = "_AAResearch_Tracker.xlsx"
+TRASH = "Recycle Bin" if os.name == "nt" else "Trash"
 
 # A windowed app on Windows has no console, so give print() somewhere to go.
 if sys.stdout is None:
@@ -197,6 +198,38 @@ def move_person(folder, dest_root):
     except OSError:
         pass
     return dest
+
+
+def move_to_trash(folder):
+    """Move a folder to the Trash (Mac) or the Recycle Bin (Windows), so it can be got back.
+    Raises Stop if it can't be moved; the folder is then still where it was."""
+    folder = Path(folder).resolve()
+    why = ""
+    if sys.platform == "darwin":
+        js = ("ObjC.import('Foundation'); function run(a) { const e = Ref(); "
+              "const ok = $.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError("
+              "$.NSURL.fileURLWithPath(a[0]), null, e); "
+              "return ok ? 'ok' : ObjC.unwrap(e[0].localizedDescription); }")
+        r = subprocess.run(["osascript", "-l", "JavaScript", "-e", js, str(folder)], capture_output=True, text=True)
+        why = r.stdout.strip() or r.stderr.strip()
+    elif os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        class FileOp(ctypes.Structure):
+            _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
+                        ("pTo", wintypes.LPCWSTR), ("fFlags", wintypes.WORD), ("fAnyOperationsAborted", wintypes.BOOL),
+                        ("hNameMappings", wintypes.LPVOID), ("lpszProgressTitle", wintypes.LPCWSTR)]
+        # 3 = delete; 0x40 = to the Recycle Bin, 0x10 = no question (the app has asked), 0x4 = no progress
+        # window, 0x4000 = still warn if it would be deleted outright. The path ends with two nulls.
+        op = FileOp(None, 3, str(folder) + "\0", None, 0x40 | 0x10 | 0x4 | 0x4000, False, None, None)
+        code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+        why = f"Windows error {code}" if code else ""
+    else:
+        raise Stop("Moving to the Trash works only on a Mac or Windows.")
+    if folder.exists():
+        raise Stop(f"{folder.name} could not be moved to the {TRASH}. If one of its files is open, close it "
+                   f"and try again.\n\n{why}")
 
 
 def folder_pid(folder):
@@ -1601,7 +1634,7 @@ class App(tk.Tk):
         self.find_entry.pack(side="left", fill="x", expand=True, padx=(6, 4), ipady=2)
         self.find_entry.bind("<Escape>", lambda e: self.clear_find())
         BlueButton(find_row, text="Clear", command=self.clear_find).pack(side="left")
-        ttk.Label(left, text="Or choose a person below.").pack(anchor="w", pady=(4, 4))
+        ttk.Label(left, text="Or choose a person below (right-click for more).").pack(anchor="w", pady=(4, 4))
         lf = ttk.Frame(left)
         lf.pack(fill="both", expand=True)
         # fixed white background and black text, so the list reads the same in dark mode
@@ -1613,6 +1646,8 @@ class App(tk.Tk):
         self.people_lb.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
         self.people_lb.bind("<<ListboxSelect>>", lambda e: self.pick_person())
+        for ev in ("<Button-2>", "<Button-3>", "<Control-Button-1>"):   # right-click is button 2 or 3 on a Mac
+            self.people_lb.bind(ev, self.people_menu)
         self.count_var = tk.StringVar()
         ttk.Label(left, textvariable=self.count_var, foreground="gray").pack(anchor="w")
 
@@ -1707,7 +1742,7 @@ class App(tk.Tk):
         self.btns.pack(fill="x", pady=(0, 8), after=self.ask_row)
         self.toggle_rebuild(save=False)
 
-        ttk.Label(right, text="Files in this folder (double-click to open):").pack(anchor="w")
+        ttk.Label(right, text="Files in this folder (double-click to open, right-click to delete):").pack(anchor="w")
         ff = ttk.Frame(right)
         ff.pack(fill="x")
         self.files_lb = tk.Listbox(ff, height=7, activestyle="none")
@@ -1716,6 +1751,8 @@ class App(tk.Tk):
         self.files_lb.pack(side="left", fill="x", expand=True)
         fsb.pack(side="right", fill="y")
         self.files_lb.bind("<Double-Button-1>", lambda e: self.open_file())
+        for ev in ("<Button-2>", "<Button-3>", "<Control-Button-1>"):   # right-click is button 2 or 3 on a Mac
+            self.files_lb.bind(ev, self.files_menu)
 
         ttk.Label(right, text="Progress:").pack(anchor="w", pady=(8, 0))
         tf = ttk.Frame(right)
@@ -2372,7 +2409,7 @@ class App(tk.Tk):
         if self.folder and self.folder.is_dir():
             self.pick_person(self.folder)
         elif self.folder:
-            self.clear_person()                  # archived (or moved) since it was chosen
+            self.clear_person()                  # archived, deleted or moved since it was chosen
         if self.archive_page:
             self.archive_page.fill()
         self.warn_duplicates()
@@ -2630,6 +2667,92 @@ class App(tk.Tk):
         self.show_info()
         self.fill_files()
 
+    def people_menu(self, e):
+        """Right-click on a person in the list: Open Folder, Open in FS or Delete."""
+        i = self.people_lb.nearest(e.y)
+        box = self.people_lb.bbox(i) if i >= 0 else None
+        if not box or not box[1] <= e.y < box[1] + box[3] or i >= len(self.shown):   # not on a person
+            return "break"
+        self.people_lb.selection_clear(0, "end")
+        self.people_lb.selection_set(i)
+        self.pick_person()
+        folder = self.folder
+        m = tk.Menu(self, tearoff=0)
+        m.add_command(label="Open Folder", command=lambda: open_path(folder))
+        m.add_command(label="Open in FS", command=self.open_in_fs)
+        m.add_separator()
+        why = self.delete_person_problem(folder)
+        m.add_command(label="Delete Person…", state="disabled" if why else "normal",
+                      command=lambda: self.delete_person(folder))
+        if why:
+            m.add_command(label="Can't delete: " + why, state="disabled")
+        try:
+            m.tk_popup(e.x_root, e.y_root)
+        finally:
+            m.grab_release()
+        return "break"
+
+    def delete_person_problem(self, folder):
+        """Why this person can't be deleted (None if they can). Only people in "XXNot in my line" can be."""
+        if folder.parent.name != self.NOT_LINE:
+            return f'only people in "{self.NOT_LINE}" can be deleted.'
+        if self.busy:
+            return "wait for the job that is running."
+        why = archive_problem(self.gen)
+        if why:                       # deleted only on the USB copy, they would come back from the main one
+            return "main computer only. " + why
+        pid = (folder_pid(folder) or "").upper()
+        if not pid:
+            return "the folder name has no PID."
+        if any(p != folder and (folder_pid(p) or "").upper() == pid for p in self.people + self.archived):
+            return "this PID has a second folder. Open both and keep one first."
+        return None
+
+    def delete_person(self, folder):
+        """Delete a person who is not in the user's line, after asking: their whole folder goes to the Trash
+        and their row is taken out of the tracker. Nothing in FamilySearch is changed."""
+        why = self.delete_person_problem(folder)
+        if why:
+            messagebox.showinfo(APP, f"{folder.name} can't be deleted: {why}")
+            return False
+        if not folder.is_dir():
+            self.refresh()
+            return False
+        if self.tracker_open():
+            return False
+        locks = [p.name for p in folder.rglob("~$*")]
+        if locks:
+            messagebox.showwarning(APP, f"A file in {folder.name} is open in Word or Excel ({locks[0]}). "
+                                        "Close it, then try again.")
+            return False
+        pid = folder_pid(folder)
+        r = next((x for x in self.load_uploads() if x["pid"].upper() == pid.upper()), None)
+        up = [k for k in ("log", "story", "evaluation") if r and r["states"][k][0] == "done"]
+        note = (f"\n\nAlready uploaded to FamilySearch: {', '.join(up).replace('evaluation', 'Family Evaluation')}. "
+                "That stays there; delete it in FamilySearch yourself if you want it gone.") if up else ""
+        if not messagebox.askyesno(APP, f"Delete {folder.name}?\n\nTheir folder, with every log, story and data "
+                                        f"file in it, goes to the {TRASH}, and their row is taken out of the "
+                                        f"tracker.\n\nNothing in FamilySearch is changed.{note}",
+                                   icon="warning", default="no"):
+            return False
+        # the tracker first: if the folder then can't be moved, the person is still in the list and Delete
+        # can be run again (a missing row is no problem)
+        if (self.gen / TRACKER).is_file() and not mark_upload(self.gen, pid, "row", "delete", Writer(self.q)):
+            messagebox.showerror(APP, f"{folder.name} was not deleted: the tracker could not be changed. "
+                                      "See Progress on the Builder tab.")
+            return False
+        try:
+            move_to_trash(folder)
+        except (Stop, OSError) as e:
+            self.refresh()
+            messagebox.showerror(APP, f"The tracker row was removed, but the folder is still there. "
+                                      f"Run Delete Person again.\n\n{e}")
+            return False
+        self.say(f"\nDeleted {folder.name}: folder moved to the {TRASH}\n")
+        self.refresh()
+        self.status_var.set(f"Deleted {folder.name} (folder in the {TRASH}, tracker row removed).")
+        return True
+
     def data_path(self):
         i = self.data_cb.current()
         return self.data_files[i] if self.data_files and i >= 0 else None
@@ -2670,6 +2793,93 @@ class App(tk.Tk):
         sel = self.files_lb.curselection()
         if sel and self.folder:
             open_path(self.folder / self.files_lb.get(sel[0]))
+
+    def files_menu(self, e):
+        """Right-click on a file in the list: Open or Delete."""
+        i = self.files_lb.nearest(e.y)
+        box = self.files_lb.bbox(i) if i >= 0 else None
+        if not self.folder or not box or not box[1] <= e.y < box[1] + box[3]:   # not on a file
+            return "break"
+        self.files_lb.selection_clear(0, "end")
+        self.files_lb.selection_set(i)
+        path = self.folder / self.files_lb.get(i)
+        m = tk.Menu(self, tearoff=0)
+        m.add_command(label="Open", command=lambda: open_path(path))
+        m.add_separator()
+        why = "Wait for the job that is running." if self.busy else self.delete_problem(path)
+        m.add_command(label="Delete…", state="disabled" if why else "normal",
+                      command=lambda: self.delete_file(path))
+        if why:
+            m.add_command(label="Can't delete: " + why, state="disabled")
+        try:
+            m.tk_popup(e.x_root, e.y_root)
+        finally:
+            m.grab_release()
+        return "break"
+
+    def delete_problem(self, path):
+        """Why this file can't be deleted (None if it can). Only work still in progress can be deleted: no
+        story written for the person, and the file itself not uploaded to FamilySearch Memories. The tracker
+        is read again each time, because Claude may have changed it since the last Refresh."""
+        folder, pid = path.parent, (folder_pid(path.parent) or "").upper()
+        if old_files(folder, "Story_"):
+            return "a story has been written for this person."
+        for f in visible((folder / "json_data").glob("data_*.json")):
+            try:
+                if (json.loads(f.read_text(encoding="utf-8")).get("story") or {}).get("file"):
+                    return "a story has been written for this person."
+            except Exception:
+                return f"{f.name} can't be read, so it isn't known whether a story was written."
+        rows = self.load_uploads()
+        if self.up_error:
+            return "the tracker can't be read, so it isn't known what is uploaded."
+        r = next((x for x in rows if x["pid"].upper() == pid), None)
+        known = bool(r) and r["states"]["log"][1] != "? Not in tracker"
+        if known and r["states"]["story"][0] != "none":
+            return "a story has been written for this person."
+        kind = {"Log_": "log", "Family Evaluation_": "evaluation"}.get(
+            next((x for x in ("Log_", "Family Evaluation_") if path.name.startswith(x)), None))
+        if not kind:
+            return None               # a Same-Name Study is never uploaded
+        state = r["states"][kind][0] if known else "check"
+        what = "log" if kind == "log" else "Family Evaluation"
+        if state == "done":
+            return f"this {what} is uploaded to FamilySearch."
+        if state != "needs":
+            return f"the tracker doesn't say whether this {what} is uploaded."
+        return None
+
+    def delete_file(self, path):
+        """Take a file out of the person's folder, after asking. It goes to their Superseded folder, so a
+        mistake can be undone. The tracker and FamilySearch are not changed."""
+        if self.busy:
+            return
+        if not path.is_file():
+            self.fill_files()
+            return
+        why = self.delete_problem(path)
+        if why:
+            messagebox.showinfo(APP, f"{path.name} can't be deleted: {why}")
+            return
+        note = ""
+        if path.name.startswith("Log_"):
+            note = ("\n\nThe tracker and Upload Status will still list this log. To replace it with an updated "
+                    "one, use Rerun Research instead; there is no need to delete it first.")
+        if not messagebox.askyesno(APP, f"Delete this file from {path.parent.name}?\n\n{path.name}\n\n"
+                                        "It is moved to this person's Superseded folder, in case you need it back. "
+                                        f"Nothing in FamilySearch is changed.{note}",
+                                   icon="warning", default="no"):
+            return
+        try:
+            supersede(path.parent, [path], self.say)
+        except OSError as e:
+            messagebox.showerror(APP, f"{path.name} was not deleted. If it is open, close it and try again.\n\n{e}")
+            return
+        finally:
+            self.fill_files()
+        self.show_info()          # the buttons and the same-name line depend on which files are there
+        self.fill_uploads()
+        self.status_var.set(f"Deleted {path.name} (moved to Superseded).")
 
     def open_in_fs(self):
         """Open the chosen person's page on FamilySearch."""
@@ -2742,7 +2952,7 @@ class App(tk.Tk):
         return any((folder_pid(p) or "").upper() == pid for p in self.archived)
 
     def clear_person(self):
-        """No one chosen in the Builder (the chosen person was moved to the archive)."""
+        """No one chosen in the Builder (the chosen person was archived or deleted)."""
         self.folder, self.data_files, self.eval_files, self.study_files, self.skipped = None, [], [], [], []
         self.people_lb.selection_clear(0, "end")
         self.name_var.set("")

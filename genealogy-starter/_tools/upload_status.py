@@ -9,7 +9,11 @@ Usage (from Genealogy/_tools):
   python3 upload_status.py <PID> archived yes [date]                      # the folder was moved to the archive
   python3 upload_status.py <PID> archived no                              # restored from the archive
   python3 upload_status.py <PID> <log|story|evaluation|note|archived> show  # print the value; changes nothing
+  python3 upload_status.py <PID> row delete                               # take the person out of the tracker
 Add --tracker <path> to use another tracker file.
+
+"row delete" removes the person's whole row. The app runs it when a person in "XXNot in my line" is
+deleted (right-click in the Builder's people list). The tracker is backed up first, as before every save.
 
 "note" sets the "Final Note" column: the date the Final Note was added in FamilySearch (the
 upload-final-note skill runs it). Once it holds a date, the app hides the Upload Final Note button,
@@ -145,6 +149,29 @@ def _set_status(pid, kind, action, date, tracker):
     return value
 
 
+def delete_row(pid, tracker=TRACKER):
+    """Remove the person's row from the tracker. True if there was one."""
+    import openpyxl
+    with tracker_lock(tracker):
+        wb = openpyxl.load_workbook(tracker)
+        ws = wb["Tracker"]
+        rows = [r for r in range(2, ws.max_row + 1)
+                if str(ws.cell(r, 2).value or "").strip().upper() == pid.upper()]
+        if not rows:
+            print(f"No tracker row with PID {pid}, so nothing to remove.")
+            return False
+        for row in reversed(rows):
+            name, last = ws.cell(row, 1).value, ws.max_row
+            # delete_rows moves the cells up but not the row heights, so move those too
+            heights = {r: ws.row_dimensions[r].height for r in range(row + 1, last + 1)}
+            ws.delete_rows(row)
+            for r in range(row, last + 1):
+                ws.row_dimensions[r].height = heights.get(r + 1)
+            print(f"tracker row {row} removed: {name} ({pid})")
+        save_safely(wb, tracker)
+    return True
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     tracker = TRACKER
@@ -152,6 +179,9 @@ if __name__ == "__main__":
         i = a.index("--tracker")
         tracker = Path(a[i + 1])
         del a[i:i + 2]
+    if [x.lower() for x in a[1:]] == ["row", "delete"]:
+        delete_row(a[0], tracker)
+        raise SystemExit(0)
     if len(a) < 3 or a[1].lower() not in COLUMNS:
         raise SystemExit(__doc__)
     if a[2].lower() == "show":
