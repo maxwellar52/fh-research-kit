@@ -3,6 +3,15 @@
 What changed in each release of fh-research-kit. The newest release is at the top.
 Download any release from the [Releases page](https://github.com/maxwellar52/fh-research-kit/releases).
 
+## v1.17 (2026-12-24)
+
+- **Delete a person who isn't in your line.** In FH Research Builder, right-click someone in the people list and choose Delete Person. It works only for people in "XXNot in my line". The app asks first, then moves their folder to the Trash (Recycle Bin on Windows) and takes their row out of the tracker, after backing it up. Nothing in FamilySearch changes. It works only on the main computer, not on a USB drive.
+- **Delete a file.** Right-click a file under "Files in this folder" to move it to the person's Superseded folder. This is turned off once a story has been written or that file is uploaded.
+- **Windows: requests are sent to Claude for you.** You confirm the Genealogy folder once on each computer. After that, the app sends each request itself.
+- **Clearer same-name checks.** A look-alike profile no longer counts as a sign once it's shown to be a different person and nothing is mixed. Re-runs drop signs that are resolved, and logs no longer point to a deleted Same-Name Study.
+- **Skills updated:** `fh-research-sources` and `rerun-ancestor-log`.
+- **Not yet tested on Windows:** Delete Person.
+
 ## v1.16 (2026-12-21)
 
 - **Several Claude sessions can share the tracker safely.** Scripts that change `_AAResearch_Tracker.xlsx` now take turns. These are `tracker.py`, `upload_status.py`, and `replace_pid.py` and `organize_folders.py` with `--apply`. Each one holds a lock (a hidden `.lock__AAResearch_Tracker.xlsx` beside the tracker) from reading the tracker until it has saved it, and the others wait. Without the lock, two scripts saving at the same moment could lose a change or even leave the tracker unreadable. A lock left behind by a script that crashed is cleared by itself.
